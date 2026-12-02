@@ -12,8 +12,31 @@ export default async function fetchInvoices(
   params: Record<string, string>
 ) {
   const { from, to, created } = fetchWindow(params);
+  // The PaymentIntents behind each invoice come from its payments list, which
+  // Stripe returns only when expanded. If the expand is refused, fetch again
+  // without it: the PaymentIntent check then reports "cannot tell".
+  try {
+    return await collect(stripe, from, to, created, true);
+  } catch {
+    return await collect(stripe, from, to, created, false);
+  }
+}
+
+async function collect(
+  stripe: Stripe,
+  from: Date,
+  to: Date,
+  created: { gte: number; lte: number },
+  expandPayments: boolean
+) {
   const invoices = [];
-  for await (const inv of stripe.invoices.list({ limit: 100, created })) {
+  const list = stripe.invoices.list({
+    limit: 100,
+    created,
+    ...(expandPayments && { expand: ["data.payments"] }),
+  });
+  for await (const inv of list) {
+    const addr = inv.customer_address;
     invoices.push({
       id: inv.id ?? null,
       created: new Date(inv.created * 1000).toISOString(),
@@ -35,13 +58,28 @@ export default async function fetchInvoices(
         value: t.value ?? null,
       })),
       supplier_tax_id_count: countAccountTaxIds(inv),
+      footer: inv.footer ?? null,
+      customer_address_complete: Boolean(
+        addr?.line1 && addr.city && addr.postal_code && addr.country
+      ),
+      ...(expandPayments && { payment_intents: paymentIntentsOf(inv) }),
     });
   }
   const path = writeRaw("invoices.json", {
     window: { from: from.toISOString(), to: to.toISOString() },
+    payment_intents_readable: expandPayments,
     invoices,
   });
   return { count: invoices.length, written_to: path };
+}
+
+function paymentIntentsOf(inv: Stripe.Invoice): string[] {
+  const out: string[] = [];
+  for (const p of inv.payments?.data ?? []) {
+    const pi = p.payment.payment_intent;
+    if (pi) out.push(typeof pi === "string" ? pi : pi.id);
+  }
+  return out;
 }
 
 function countAccountTaxIds(inv: Stripe.Invoice): number {

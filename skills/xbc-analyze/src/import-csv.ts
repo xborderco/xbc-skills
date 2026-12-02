@@ -183,6 +183,7 @@ for (const row of parsed.slice(1)) {
     card_country: get(row, "Card Issue Country") || null,
     customer: get(row, "Customer ID") || null,
     invoice: get(row, "Invoice ID") || null,
+    from_checkout: Boolean(get(row, "Checkout Session ID") || get(row, "Payment Link ID")),
   });
 
   if (get(row, "Checkout Session ID")) checkoutSessions += 1;

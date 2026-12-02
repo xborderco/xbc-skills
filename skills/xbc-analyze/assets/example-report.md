@@ -5,7 +5,7 @@
  file. Match the voice and the honesty here, not the data.
 
  "Lumen Type Co." is a made-up digital-font merchant (head office Germany, Stripe
- Checkout, ~12-month window). Numbers are round and invented.
+ Hosted Checkout, ~12-month window). Numbers are round and invented.
 
  Note what this example does NOT do, because that is the part worth copying: it
  never tells the reader what to do, never quantifies a consequence, and says
@@ -19,7 +19,7 @@ report below carries the caveats, so the message does not repeat them.
 > - MRR $12,400. Estimated ARR $148,800.
 > - 2 jurisdictions need attention: the UK and EU OSS.
 > - 148 of your 412 EU and UK invoices carry no customer tax number.
-> - Your Stripe Checkout setup is one XBC supports today.
+> - Your Stripe Hosted Checkout setup is one XBC supports today. 3 of 7 setup checks are not met.
 >
 > I noted 2 questions I couldn't answer: `xbc-analysis/questions.md`.
 >
@@ -34,9 +34,9 @@ report below carries the caveats, so the message does not repeat them.
 > published registration thresholds. It doesn't know your entity structure, your
 > exemptions, or any registrations you already hold. Before you act on anything
 > here, take advice from a qualified professional. Generated locally from your own
-> Stripe account with a read-only key — nothing was sent to XBorderCo or anywhere
-> else, and this report is yours to keep, share, or delete. Analysis window
-> 2025-06-01 → 2026-05-31.
+> Stripe account with a read-only key — nothing was sent to XBorderCo, and this
+> report is yours to keep, share, or delete. Analysis window 2025-06-01 →
+> 2026-05-31.
 
 **Bottom line:** Two thresholds appear crossed — the UK and EU OSS — covering
 $39,600 of revenue in those two markets. A third, Australia, is at about 12% of
@@ -122,35 +122,50 @@ appears on your invoices; registrations held outside Stripe aren't visible to it
 
 ## Your Stripe setup
 
-You have 34 active products, all carrying digital tax codes (`txcd_10000000`), 61
-active prices, all tax-inclusive, in 3 currencies, and 620 active subscriptions.
-Stripe Tax is not configured on the account. 98.4% of charges in the window carry
-an invoice.
+You have 34 active products and 61 active prices, all tax-inclusive, in 3
+currencies, and 620 active subscriptions. 32 products carry the tax code
+`txcd_10103001`; 2 carry none. Stripe Tax is not configured on the account.
+98.4% of charges in the window are linked to an invoice. XBorderCo treats every
+price as tax-inclusive and does not read `tax_behavior`.
 
 Your active subscriptions are worth $12,400 a month, which puts your estimated ARR
 at $148,800. That covers active subscriptions only. It excludes one-off sales, and
 it does not model discounts or usage-based prices. ARR is this month's book
 multiplied by 12 — it is not a forecast and not a record of last year.
 
-You're on Stripe Checkout (`mode: subscription` and `mode: payment`) — a setup XBC
-supports today.
+**Checks against what XBorderCo needs** (XBorderCo docs, synced 2026-12-02):
 
-What integrating would involve (effort figures are XBorderCo's estimates, not
-measurements from completed onboardings):
+| Check | Result | What to change | Docs page |
+|---|---|---|---|
+| Checkout requires the billing address | Not met (212 of 980 sessions did not, the latest on 2026-05-28) | Set `billing_address_collection: "required"` on each Checkout Session. | https://docs.xborderco.com/technical/hosted-checkout/ |
+| Full address on invoiced customers | Met (0 of 1,240 invoices lack it) | — | https://docs.xborderco.com/technical/embedded-checkout/ |
+| `invoice_creation` off on one-off Checkout | Met (0 of 360 one-off sessions) | — | https://docs.xborderco.com/technical/hosted-checkout/ |
+| An accepted tax code on each product | Not met (2 of 34 products have none) | Give each product a Stripe tax code; ask XBorderCo to confirm it accepts the codes. | https://docs.xborderco.com/overview/how-it-works/ |
+| Default invoice footer set | Not met (the latest first subscription invoice has no XBorderCo footer) | Settings → Billing → Invoices → Default footer: the two XBorderCo lines. | https://docs.xborderco.com/overview/installation/ |
+| No bare PaymentIntent | Met (0 of 2,970 charges came from neither an invoice nor a Checkout Session) | — | https://docs.xborderco.com/technical/embedded-checkout/ |
+| No one-off Payment Link | Met (0 active Payment Links) | — | https://docs.xborderco.com/technical/payment-links/ |
 
-| Step | Who | Effort |
-|---|---|---|
-| Install the XBC app from the Stripe App Marketplace | You | Minutes |
-| Grant permissions at the OAuth consent screen | You | Minutes |
-| Onboarding: terms, business details, tax settings | You | Under an hour |
-| Existing subscription renewals | — | Nothing — handled automatically |
-| Test transactions per country | Both | 1–2 days |
+You're on Stripe Hosted Checkout (`mode: subscription` and `mode: payment`) — a
+setup XBC supports today, once the checks above that are not met are changed.
 
-There's no registration queue to wait in, because on XBorderCo's model the
-registrations aren't yours: XBC holds them, files and remits, and is the party
-liable for the tax on sales where it acts as the deemed supplier. You keep your
-Stripe account, your customers and your payouts, and you remain the supplier of
-your product to your customer.
+What integrating would involve:
+
+| Step | Who |
+|---|---|
+| Open the install link from the XBorderCo team | You |
+| Give the permissions in Stripe | You |
+| Complete the 4 setup steps | You |
+| Set the default invoice footer in Stripe | You |
+| Make test sales in a sandbox, then repeat on live | You |
+
+What you set up: the default invoice footer, the full billing address at
+checkout, and an accepted Stripe tax code on each product. Start in a Stripe
+sandbox, then repeat on your live account.
+
+On the sales it covers, XBorderCo takes the tax liability as the deemed supplier,
+issues its own tax invoice, and files and pays the tax. It writes a footer on
+the Stripe invoice and adds no tax to it, so your customer pays your price. You
+keep your Stripe account, and you are paid as normal.
 
 ## Which of your markets are covered
 
@@ -158,17 +173,18 @@ your product to your customer.
 |---|---|---|
 | United Kingdom | 13.0% | Covered today |
 | France | 8.8% | Covered today |
-| Australia | 4.0% | Covered today |
-| United States | 19.1% | Not covered yet — expected 2027 |
+| Australia | 4.0% | Not in XBC's coverage data — treat as not covered |
+| United States | 19.1% | Not in XBC's coverage data — treat as not covered |
 | Germany | 36.5% | Out of scope — your own domestic VAT |
-| (11 other countries) | 9.1% | Not in XBC's coverage data — treat as not covered |
+| (11 other countries) | 9.1% | 7 covered today (EU), 4 not in XBC's coverage data |
 
-On this revenue mix, 25.8% of your revenue sits in markets covered today, and both
-jurisdictions that appear crossed are among them. The United States is the largest
-single gap: it is 19.1% of your revenue and XBC has no US support until 2027.
+On this revenue mix, 26.4% of your revenue sits in markets covered today, and both
+jurisdictions that appear crossed, the UK and the EU, are among them. The United
+States is the largest single market outside XBC's coverage data.
 
-Coverage is recorded country by country, not by bloc — an EU member state XBC
-hasn't enabled is not covered just because France is.
+Each jurisdiction is off until you turn it on in the XBorderCo Stripe App. Sales to
+businesses are covered only with an EU VAT number that VIES confirms. Source: the
+XBorderCo docs home page (https://docs.xborderco.com/), synced 2026-12-02.
 
 ## Questions this usually raises
 
@@ -177,8 +193,10 @@ mutually exclusive. Stripe Tax calculates the tax due at checkout and monitors y
 revenue against registration thresholds — it will tell you where you've crossed
 one. It does not register you, file returns, remit the money, or take on the
 liability: you remain the party liable for the tax, and you appear on the invoice
-as that party. XBC registers, files and remits, and is named as the liable party
-on sales where it is the deemed supplier.
+as that party. XBorderCo takes the tax liability as the deemed supplier on the sales
+it covers, and files and pays the tax. It turns off Stripe automatic tax on each
+invoice it covers; the first invoice of a subscription keeps Stripe's tax figure
+if Stripe Tax is on.
 
 ## Assumptions and method
 
@@ -194,6 +212,8 @@ on sales where it is the deemed supplier.
   daily-rate effects not modelled. USD equivalents are for comparison only.
 - Invoice counts cover paid invoices only. A customer tax number being present is
   what is counted — no customer is classified as a business.
+- The checks against what XBorderCo needs follow the XBorderCo docs as synced on
+  2026-12-02. "Cannot tell" means the data cannot answer a check; it is not a pass.
 - Growth is not projected; the figures are what happened in the window.
 - Threshold dataset status: prototype starter dataset, 20 of the eventual 80+
   jurisdictions, not yet through authoring review.
@@ -207,29 +227,41 @@ on sales where it is the deemed supplier.
 - California Department of Tax and Fee Administration — Wayfair economic nexus
 - Stripe Tax — supported countries and thresholds, and how threshold monitoring
   works, as a cross-check on the above
+- XBorderCo docs, synced 2026-12-02 (https://docs.xborderco.com — the site needs a
+  sign-in; ask XBorderCo for access)
 - FX — single spot rate, retrieved 2026-05-31
 
 ## Appendix — configuration detail
 
-| Your pattern | What XBorderCo configures |
-|---|---|
-| Checkout, `mode: subscription` | `billing_address_collection: "auto"`. The first invoice is created and paid by Stripe in one step and can't be amended afterwards — XBC leaves it alone and points the customer to XBC's own tax invoice through the invoice footer. Renewals are amended automatically, with no configuration. |
-| Checkout, `mode: payment` | `billing_address_collection: "auto"`, `customer_creation: "always"`, `payment_intent_data.setup_future_usage: "off_session"` — and do **not** enable `invoice_creation.enabled`, which finalises the invoice before XBC can amend it. |
-| Invoice API | `auto_advance: false`, and `address.country` on the customer. |
-| Subscription API | A future `billing_cycle_anchor`, `proration_behavior: "none"`, an attached `default_payment_method`, and `address.country` on the customer. |
+| Your pattern | What your integration must have | Docs page |
+|---|---|---|
+| Hosted Checkout, `mode: subscription` | `billing_address_collection: "required"`. No other setting. Stripe charges the first invoice at once; XBorderCo pauses each renewal draft. | https://docs.xborderco.com/technical/hosted-checkout/ |
+| Hosted Checkout, `mode: payment` | `billing_address_collection: "required"`. Keep `invoice_creation` off. `customer_creation` and `setup_future_usage` are not needed. | https://docs.xborderco.com/technical/hosted-checkout/ |
+| Payment Links, subscriptions | Turn on "Collect customers' addresses". An accepted tax code on each product. | https://docs.xborderco.com/technical/payment-links/ |
+| Payment Links, one-off | Coming soon. Use Hosted Checkout or Embedded Checkout today. | https://docs.xborderco.com/technical/payment-links/ |
+| Embedded Checkout, one-off | Full billing address on the customer. A draft invoice with `auto_advance: false`; XBorderCo finalises it. | https://docs.xborderco.com/technical/embedded-checkout/ |
+| Embedded Checkout, subscription | Full billing address on the customer. Create the subscription in the normal way. | https://docs.xborderco.com/technical/embedded-checkout/ |
 
-XBC listens for `invoice.created`. Checkout-originated invoices are handled inline
-by the checkout path; API and renewal invoices are paused as drafts. Before acting
-it runs a set of gates: whether the invoice was already processed, whether the
-merchant and the customer's country are eligible and whether liability sits with
-XBC, whether every product classifies to a supported tax code, and whether a
-customer tax ID is awaiting verification — in which case the invoice is held rather
-than processed. Jurisdiction is decided from an evidence hierarchy rather than a
-single address lookup: billing address, payment-instrument country, Stripe's own
-location signals, and any customer tax ID, with a validated VAT number driving
-reverse-charge treatment. It then calculates and applies the tax, writes its own
-sequential tax invoice, and finalises so payment collects as normal. Anything out
-of scope is restored untouched.
+How XBorderCo decides (https://docs.xborderco.com/overview/how-it-works/):
+
+1. Stripe sends a webhook for a new invoice or a completed checkout.
+2. XBorderCo finds the customer's country: the billing address, then the shipping
+   address, or the country of an EU VAT number.
+3. If you did not turn on the customer's country, the sale stays your liability.
+4. Each product must have a Stripe tax code that XBorderCo accepts. If one product
+   fails, the whole sale stays your liability.
+5. XBorderCo writes its footer on the Stripe invoice and turns off Stripe automatic
+   tax.
+6. At payment, XBorderCo confirms the country from the location evidence,
+   calculates the tax, and issues its tax invoice.
+
+Draft first: an invoice that your code creates through the API, and each
+subscription renewal — XBorderCo pauses the draft, writes its footer, turns off
+Stripe automatic tax and finalises it. Paid at once: a one-off Hosted Checkout,
+and the first invoice of each subscription — for a one-off sale XBorderCo then
+creates a Stripe invoice at the paid amounts with its footer; a subscription's
+first invoice stays as it is. The customer is charged once in each flow, and you
+are paid in each case.
 
 ---
 *Threshold data as of 2026-06 · FX as of 2026-05-31 · Not tax advice —

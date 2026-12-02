@@ -36,12 +36,15 @@ from SKILL_DIR.
 - ❌ NEVER describe what XBorderCo covers, supports, charges, or is liable for
   from memory or from general knowledge. ✅ Those facts come only from
   `assets/coverage.json`, `assets/supported-providers.json` and
-  `assets/integration.json`. When one of those files says the data is unsigned or
-  undocumented, say so or omit the section — never fill the gap.
-- ❌ NEVER default to "supported". ✅ Some Stripe setups (PaymentIntents used
-  directly, the legacy Charges API) cannot be processed at all. Silence there is
-  the costliest error this skill can make, because the merchant finds out after
-  committing.
+  `assets/integration.json`. Each fact there names its XBorderCo docs page and
+  the sync date; name the page when you quote it. When one of those files says the
+  data is unsigned or not documented, say so or omit the section — never fill the gap.
+- ❌ NEVER fetch docs.xborderco.com. ✅ The site needs a sign-in. The three files
+  above hold the docs facts this skill may use.
+- ❌ NEVER default to "supported". ✅ Some Stripe setups cannot be processed: a
+  bare PaymentIntent is not handled, and a one-off Payment Link is coming soon.
+  Silence there is the costliest error this skill can make, because the merchant
+  finds out after committing.
 - ❌ NEVER editorialize about the report in chat ("the numbers are honest…",
   previewing verdicts before delivery). ✅ Deliver the report and the short
   closing message in Step 7; the report speaks for itself.
@@ -154,15 +157,17 @@ Links or Elements?" — asking it at step 2 loses them before any value has land
 
 `actions/fetch-checkout-config.ts` reads their Checkout sessions and Payment
 Links, and `compute/stripe-setup.ts` turns that into
-`detected_integration.patterns`.
+`detected_integration.patterns`. It also checks the account against what the
+XBorderCo docs require (`requirements`): each check is met, not met or cannot
+tell, with the change to make and the docs page.
 
 Ask only when detection fails, and only then. Detection fails when
 `detected.detectable` is false (no Checkout scope) or `patterns` is empty (no
 sessions in the window). In that case ask once, late, at the fit step:
 
 > One thing I could not read from the account: how you create payments and
-> subscriptions. Payment Links, Hosted Checkout, Elements, the Invoice or
-> Subscription API, or PaymentIntents directly?
+> subscriptions. Payment Links, Hosted Checkout, Embedded Checkout with Stripe
+> Elements, or a PaymentIntent only?
 
 Never assume the supported case. An undetected, unasked integration is reported
 as unconfirmed.
@@ -170,9 +175,11 @@ as unconfirmed.
 **The question is optional, and it never blocks the report.** Ask it once. If
 the user does not know, or does not answer, the fit verdict is "Unconfirmed" and
 every other section is delivered in full. Charges without an invoice id are a
-reason to ask, not a finding: one-off Checkout and Payment Link sales carry no
-invoice either, and both are supported. Never tell a user their setup is
-PaymentIntents, or unsupported, on the strength of missing invoice links.
+reason to ask, not a finding: a one-off Hosted Checkout sale has no Stripe
+invoice until XBorderCo creates one. Never tell a user their setup is a bare
+PaymentIntent on the strength of missing invoice links. The one exception is the
+requirement check `no_bare_payment_intent` at `not_met`: it compares each charge
+with the invoices and the Checkout Sessions, and it is evidence.
 
 ## Step 3 — Connect your data
 
@@ -401,7 +408,7 @@ Work out the verdict from three inputs. Keep the working to yourself.
   many report `insufficient_data`. Rows with status `domestic_out_of_scope` are
   the merchant's own country and never count.
 - **Provider support** — from `computed/stripe-setup.json`
-  `detected_integration.patterns`, mapped against
+  `detected_integration.patterns` and `requirements`, mapped against
   `assets/supported-providers.json` and its `fit_guidance`. Read the warnings
   first. If `patterns` is empty or `detectable` is false, ask the Step 2 question
   now — this is the one place it is worth the user's time. If they cannot
@@ -409,13 +416,13 @@ Work out the verdict from three inputs. Keep the working to yourself.
 - **Market coverage** — from `computed/market-coverage.json`. "Strong fit" is a
   claim that XBC can take on the markets that need attention, so it needs
   evidence of coverage: the file must have `status: ok`, and every jurisdiction
-  in `actionable_unregistered` must be `covered_today`. When the file is
-  `blocked`, or any of those markets is roadmap, not planned or not listed,
-  "Strong fit" is not available. Use "Coverage unconfirmed" instead. Tax
+  in `actionable_unregistered` must be in `covered_jurisdictions` (the EU OSS
+  rows are the European Union). When the file is `blocked`, or any of those
+  markets is roadmap, not planned or not listed, "Strong fit" is not available. Use "Coverage unconfirmed" instead. Tax
   exposure and payment integration alone never make a strong fit.
 
 Pick the **verbatim fit phrasing** from `assets/cta-copy.md` (Strong / Coverage
-unconfirmed / Not yet supported / Roadmap / Unconfirmed / Not yet) and fill its
+unconfirmed / Not yet supported / Unconfirmed / Not yet) and fill its
 brackets. The verdict goes in the **report**, not in chat.
 
 In chat, say two lines and move on:
@@ -431,8 +438,9 @@ carries it already.
 
 Fill `assets/report.md` from the computed JSON. Numbers verbatim; keep every
 methodology and caveat section; render every `warnings` array from every computed
-file; render the TEST MODE banner when applicable. Both conditional sections
-follow the Step 4 gates.
+file; render every row of `requirements` from `computed/stripe-setup.json`; render
+the TEST MODE banner when applicable. Both conditional sections follow the Step 4
+gates.
 
 Write the report to `xbc-analysis/reports/<merchant>-report.md`.
 
@@ -447,8 +455,9 @@ The closing message has these parts, in this order, and nothing else:
 3. **The exposure.** How many jurisdictions need attention, and which ones. One
    line. Never count the merchant's own country: that row is out of scope. "Needs attention" is Stripe Tax's own term for a location where sales
    have passed the registration threshold. Use it: it states the finding without
-   assuming the merchant is the one who registers. If they use XBorderCo, they
-   never register — XBorderCo holds the registrations.
+   assuming the merchant is the one who registers. On the sales that XBorderCo
+   covers, it takes the tax liability and files and pays the tax
+   (`assets/integration.json`).
 4. **Two or three headlines** from the report. One line each.
 5. **The question line**, only if `xbc-analysis/questions.md` exists: *"I noted
    [N] questions I couldn't answer: `xbc-analysis/questions.md`."* Then make the
@@ -513,7 +522,7 @@ Worked examples:
   computed file's own methodology notes.
 - *"Should we register in the UK now or wait?"* → branch 3. That is advice.
 - *"Does XBC support Adyen?"* → branch 2. `supported-providers.json` says
-  roadmap. Answer from it.
+  XBorderCo works with Stripe only today. Answer from it, and name no roadmap.
 - *"What does XBC charge?"* → branch 3. No bundled file states a price.
 
 ### What to say

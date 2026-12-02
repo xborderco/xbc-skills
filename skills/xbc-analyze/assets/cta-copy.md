@@ -68,9 +68,9 @@ a call."
 ([integration type]) isn't one XBC can process: [reason from
 supported-providers.json]. Worth a conversation before anything else."
 
-**Roadmap fit** — "[N] of your markets need attention. The payment provider
-you're on isn't one XBC supports yet — it's on the roadmap. Worth a conversation
-about timing."
+<!-- For a payment provider other than Stripe, use "Not yet supported" with the
+     reason "XBorderCo works with Stripe only today". The docs state no roadmap
+     for other providers (other-providers page, synced 2026-12-02). -->
 
 **Unconfirmed** — "[N] of your markets need attention. We couldn't confirm which
 Stripe integration you're on, and that decides whether XBC can process your

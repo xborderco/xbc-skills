@@ -141,9 +141,9 @@ registration does NOT need attention — label it "Registered". Stripe treats an
 active registration as "Collecting tax", not as an open item, and saying a
 merchant must act where they have already acted destroys trust in the rest.
 
-Never write "you need to register" or "registration required". XBorderCo holds
-the registrations for merchants who use it, so the report must not assume the
-merchant is the party who registers. State the threshold fact; leave the actor
+Never write "you need to register" or "registration required". XBorderCo takes the
+tax liability, and files and pays the tax, on the sales it covers, so the report
+must not assume the merchant is the party who registers. State the threshold fact; leave the actor
 open.
 Put the Stripe Tax registration status in its own column only if at least one row
 differs; otherwise say it once in the paragraph below.}}
@@ -217,6 +217,17 @@ and MRR is above zero: the MRR and the ARR estimate, with the `basis` line so th
 reader can see what the figures do and do not include. This is the same number the
 closing chat message quotes — it has to be checkable here.}}
 
+**Checks against what XBorderCo needs** (XBorderCo docs, synced {{DOCS_SYNCED}}):
+
+| Check | Result | What to change | Docs page |
+|---|---|---|---|
+{{REQUIREMENT_ROWS — one row per entry of stripe-setup.json `requirements`, in
+that order. Check: the `rule`, shortened to under 12 words. Result: "Met", "Not
+met" or "Cannot tell", then the `evidence` in brackets on the same line. What to
+change: the `change` text, cut to under 25 words, or "—" when met. Docs page: the
+`source` URL. Never turn "Cannot tell" into "Met". DOCS_SYNCED is
+integration.json `_meta.synced`.}}
+
 {{SUPPORT_VERDICT — the Step 5 verdict, verbatim from assets/cta-copy.md. Map the
 integration type against assets/supported-providers.json and follow its
 fit_guidance. Never default to supported. "Strong fit" needs market-coverage.json
@@ -228,21 +239,22 @@ say the integration is unconfirmed for that reason and stop there.}}
 
 What integrating would involve:
 
-| Step | Who | Effort |
-|---|---|---|
+| Step | Who |
+|---|---|
 {{INTEGRATION_STEPS — from assets/integration.json "install". Use the `step` field
 only. Do NOT paste the `detail` field into the cell: an earlier run produced
-40-word table cells. Keep every cell under 10 words. Label the effort column as
-XBorderCo's estimate.}}
+40-word table cells. Keep every cell under 10 words. The docs give no effort
+figures, so the table has none.}}
 
-{{NO_REGISTRATIONS_PARAGRAPH — FOUR SENTENCES MAXIMUM, from
-integration.json what_the_merchant_never_does. XBorderCo holds the registrations,
-files and remits, and is the party liable for the tax on sales where it is the
-deemed supplier. The merchant keeps their Stripe account, their customers and
-their payouts. Say "on XBorderCo's model" once. Do NOT reproduce the
-needs_signoff note — no "defensible position", no "contractual and evidential work
-outstanding". That is an internal caveat for XBC, not text for a merchant.
-Configuration detail goes in the appendix, not here.}}
+{{MERCHANT_WORK — from integration.json merchant_work, as a short list: what the
+merchant sets up. Never write that the merchant does no work.}}
+
+{{WHAT_XBC_DOES_PARAGRAPH — FOUR SENTENCES MAXIMUM, from integration.json
+what_xbc_does and what_xbc_writes_on_the_stripe_invoice: XBorderCo takes the tax
+liability as the deemed supplier on the sales it covers, issues its own tax
+invoice, and files and pays the tax. It writes only a footer on the Stripe invoice
+and adds no tax to it. The merchant keeps their Stripe account and is paid as
+normal. Configuration detail goes in the appendix, not here.}}
 
 ## Which of your markets are covered
 
@@ -256,7 +268,10 @@ Configuration detail goes in the appendix, not here.}}
 covered, never as covered.}}
 
 {{COVERAGE_SUMMARY — from revenue_share_pct, plus whether the jurisdictions that
-appear crossed sit inside the covered set. Render every warning.}}
+appear crossed sit inside covered_jurisdictions. Then one line from the
+methodology notes: each jurisdiction is off until the merchant turns it on, and
+business sales are covered only with a VIES-confirmed EU VAT number. Name the
+source page (coverage_source) and coverage_as_of. Render every warning.}}
 
 ## Questions this usually raises
 
@@ -284,7 +299,8 @@ Aim for the example's eight bullets. Ten is the ceiling.}}
 {{SOURCES — the tax authority's own page for every jurisdiction you RENDERED in
 the threshold table, and no others. These primary sources stay; do not collapse
 them to Stripe's documentation. Then the sources_for_report list from
-assets/integration.json as a cross-check, and the FX source with its date. One
+assets/integration.json as a cross-check (it names the XBorderCo docs and their
+sync date), and the FX source with its date. One
 flat list of links, no sub-headings. Because the table now excludes zero-revenue
 rows, this list should be short — an earlier run listed 20 tax authorities for a
 table that only said something about three of them.
@@ -298,16 +314,13 @@ came from, so the reader can reproduce the run:
 ## Appendix — configuration detail
 
 {{CONFIGURATION_TABLE — from assets/integration.json configuration_patterns, the
-merchant's own pattern first. Two columns: the pattern, and what the configuration
-is. This is reference, not a task list — XBorderCo applies it during onboarding,
-so do not write it as something the merchant or their developer must do. Keep each
-cell under 25 words — an earlier run wrote a 60-word cell. Where a pattern carries
-a "supersedes" note, follow the superseding source SILENTLY: use the correct
-configuration and say nothing about the older document. A merchant does not need
-to know which XBC doc was out of date. Where first_cycle says UNDOCUMENTED, say
-that rather than filling the gap.}}
+merchant's own pattern first. Three columns: the pattern, what the merchant's
+integration must have, and the docs page (`source`). The merchant sets this up in
+their own Stripe account or code. Keep each cell under 25 words — an earlier run
+wrote a 60-word cell.}}
 
-{{ENGINE_FLOW — from integration.json engine_flow, verbatim.}}
+{{HOW_XBC_DECIDES — from integration.json how_xbc_decides: the steps as a
+numbered list, then when_xbc_sees_the_invoice, verbatim. Name the source page.}}
 
 ---
 *Threshold data as of {{THRESHOLDS_AS_OF}} · FX as of {{FX_AS_OF}} · Not tax advice —

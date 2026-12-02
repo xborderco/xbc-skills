@@ -1,74 +1,84 @@
 {
   "_meta": {
-    "as_of": "2026-08-26",
-    "source": "docs.xborderco.com — overview/integration-types and other-providers; unsupported list from xbc-docs 07-merchant-integration-guide.md §7.5 'Not Supported'",
-    "note": "Bundled mirror of the published supported-providers reference. Kept in sync with apps/docs-site/src/content/docs/supported-providers.mdx by release discipline (a future version fetches this from the docs site directly). Used by the fit-assessment step; no numbers, no network."
+    "synced": "2026-12-02",
+    "docs_commit": "89850681",
+    "source": [
+      "https://docs.xborderco.com/overview/integration-types/",
+      "https://docs.xborderco.com/other-providers/",
+      "https://docs.xborderco.com/technical/payment-links/",
+      "https://docs.xborderco.com/technical/hosted-checkout/",
+      "https://docs.xborderco.com/technical/embedded-checkout/"
+    ],
+    "note": "Bundled copy of what the XBorderCo docs say about payment providers and Stripe integration types. Do not fetch docs.xborderco.com at run time: the site needs a sign-in. Used by the fit-assessment step; no numbers, no network."
   },
   "supported_providers": [
     {
       "provider": "Stripe",
       "status": "supported",
-      "summary": "Stripe is the only payment provider XBorderCo integrates with today, and only for integrations that produce a Stripe invoice. XBorderCo applies tax when an invoice is created, so a setup that never creates one cannot be processed.",
+      "summary": "XBorderCo works with Stripe only today. XBorderCo needs an invoice, a subscription or a Checkout Session in Stripe; it does not handle a bare PaymentIntent.",
+      "source": [
+        "https://docs.xborderco.com/other-providers/",
+        "https://docs.xborderco.com/overview/how-it-works/"
+      ],
       "integration_types": [
         {
-          "type": "Payment Links",
+          "type": "Payment Links (subscriptions)",
           "support": "supported",
           "code_required": "none",
-          "notes": "No-code; the payment page lives on buy.stripe.com. Only available to certain Stripe customers. First-subscription caveat: Stripe creates and pays the first invoice atomically, so it cannot be amended — the customer is pointed to XBorderCo's own tax invoice via the invoice footer. Renewals are amended normally."
+          "notes": "The payment page is on buy.stripe.com. Turn on \"Collect customers' addresses\". Stripe charges the first invoice at once; XBorderCo pauses each renewal draft.",
+          "source": "https://docs.xborderco.com/technical/payment-links/"
         },
         {
           "type": "Hosted Checkout",
           "support": "supported",
-          "code_required": "light",
-          "notes": "Also called Stripe Checkout Sessions. Your backend creates the session and redirects the customer to a Stripe-hosted page. Same first-subscription caveat as Payment Links; one-off payments are invoiced by XBorderCo after checkout completes."
+          "code_required": "a little, on your backend",
+          "notes": "Stripe Checkout Sessions, one-off payments and subscriptions. billing_address_collection: \"required\". For mode: \"payment\", keep invoice_creation off; XBorderCo creates the invoice after payment.",
+          "source": "https://docs.xborderco.com/technical/hosted-checkout/"
         },
         {
-          "type": "Embedded",
-          "support": "supported",
-          "code_required": "heaviest",
-          "notes": "Stripe Elements inside your own pages. XBorderCo's preferred integration type — it gives the clearest view of the transaction."
-        },
-        {
-          "type": "Invoice API (direct invoices.create)",
-          "support": "supported",
-          "code_required": "light",
-          "notes": "Create invoices with auto_advance: false so the draft is held for XBorderCo to amend, and give customers an address.country."
-        },
-        {
-          "type": "Subscription API (direct subscriptions.create)",
-          "support": "supported",
-          "code_required": "light",
-          "notes": "Set a future billing_cycle_anchor with proration_behavior: 'none' so the first invoice is created as a draft."
+          "type": "Embedded Checkout (Stripe Elements)",
+          "support": "supported, with a condition",
+          "code_required": "the most",
+          "notes": "One-off payments and subscriptions. Your code must create a Stripe invoice or a subscription, with the full billing address on the customer. A bare PaymentIntent is not handled.",
+          "source": "https://docs.xborderco.com/technical/embedded-checkout/"
         }
       ],
       "unsupported_integration_types": [
         {
-          "type": "PaymentIntents (direct)",
+          "type": "Payment Links (one-off products)",
+          "support": "coming_soon",
+          "why": "XBorderCo does not support a Payment Link for a one-off product yet. For a one-off payment today, use Hosted Checkout or Embedded Checkout.",
+          "detection_signal": "The requirement check no_one_off_payment_link in computed/stripe-setup.json.",
+          "source": "https://docs.xborderco.com/technical/payment-links/"
+        },
+        {
+          "type": "A bare PaymentIntent",
           "support": "not_supported",
-          "why": "No invoice is created, so XBorderCo never sees the transaction and cannot apply or account for tax on it.",
-          "detection_signal": "Charges in computed/stripe-setup.json carrying no invoice id."
+          "why": "If you charge the card with a PaymentIntent only, XBorderCo does not see the sale. The sale stays your liability.",
+          "detection_signal": "The requirement check no_bare_payment_intent in computed/stripe-setup.json.",
+          "source": "https://docs.xborderco.com/technical/embedded-checkout/"
+        },
+        {
+          "type": "Checkout mode: payment with invoice_creation on",
+          "support": "not_supported",
+          "why": "With it on, Stripe creates its own invoice, and XBorderCo cannot write its footer on it. Keep invoice_creation off.",
+          "detection_signal": "The requirement check invoice_creation_off in computed/stripe-setup.json.",
+          "source": "https://docs.xborderco.com/technical/hosted-checkout/"
         },
         {
           "type": "Charges API (legacy)",
-          "support": "not_supported",
-          "why": "No invoice is created, so XBorderCo never sees the transaction and cannot apply or account for tax on it.",
-          "detection_signal": "Charges in computed/stripe-setup.json carrying no invoice id."
-        },
-        {
-          "type": "Checkout mode: payment with invoice_creation.enabled",
-          "support": "not_supported",
-          "why": "Stripe finalises the invoice before XBorderCo can amend it — a race condition. The setting has to be off.",
-          "detection_signal": "Checkout sessions with invoice_creation.enabled, counted by actions/fetch-checkout-config.ts and reported in computed/stripe-setup.json warnings."
+          "support": "not_documented",
+          "why": "The docs do not name it. A charge with no invoice, subscription or Checkout Session does not meet \"What XBorderCo needs\". Say it is not documented and log the question; do not state more.",
+          "detection_signal": "The requirement check no_bare_payment_intent in computed/stripe-setup.json counts these charges too.",
+          "source": "https://docs.xborderco.com/overview/how-it-works/"
         }
       ]
     }
   ],
-  "roadmap_providers": [
-    {
-      "provider": "Other providers (Adyen, Braintree, PayPal, etc.)",
-      "status": "coming_soon",
-      "notes": "Integrations beyond Stripe are on the roadmap. If you use another provider and want to be in touch about future integrations, contact the XBorderCo team."
-    }
-  ],
-  "fit_guidance": "Map the merchant's setup to a verdict, and NEVER default to supported. SUPPORTED only if they run Stripe through one of the listed supported integration_types. NOT YET SUPPORTED if their setup appears in unsupported_integration_types — say so plainly; silence here is the costliest error this assessment can make, because it is discovered after they have committed. ROADMAP if they use a non-Stripe provider (their obligations still hold; XBC support is on the roadmap). When the integration type cannot be confirmed, say it is unconfirmed and name what would confirm it — do not assume the supported case. If computed/stripe-setup.json reports charges without invoices, ask the merchant once which integration they use — a missing invoice id is a reason to ask, not evidence of PaymentIntents: one-off Checkout and Payment Link sales carry no invoice and are supported. If they cannot confirm, the verdict is UNCONFIRMED and the report is still delivered in full; integration checks never block the exposure analysis."
+  "other_providers": {
+    "status": "not_supported",
+    "notes": "XBorderCo works with Stripe only today. If you use a different payment provider, contact the XBorderCo team. The docs state no roadmap for other providers.",
+    "source": "https://docs.xborderco.com/other-providers/"
+  },
+  "fit_guidance": "Map the merchant's setup to a verdict, and NEVER default to supported. SUPPORTED only if they run Stripe through one of the supported integration_types and no requirement check in computed/stripe-setup.json is not_met for a type they use. NOT YET SUPPORTED if their setup appears in unsupported_integration_types — say so plainly, with the reason; silence here is the costliest error this assessment can make, because it is discovered after they have committed. A one-off Payment Link is 'coming soon': say that, in those words. For a non-Stripe provider, use the 'Not yet supported' phrasing with the reason 'XBorderCo works with Stripe only today' — never say a provider is on a roadmap. When the integration type cannot be confirmed, say it is unconfirmed and name what would confirm it — do not assume the supported case. Charges with no invoice are a reason to ask, not evidence of a bare PaymentIntent, unless the no_bare_payment_intent check is not_met. If they cannot confirm, the verdict is UNCONFIRMED and the report is still delivered in full; integration checks never block the exposure analysis."
 }

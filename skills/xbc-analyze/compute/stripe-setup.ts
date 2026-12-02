@@ -1,9 +1,10 @@
 // The merchant's Stripe configuration, as facts rather than as a paragraph the
-// agent writes from raw files. Also computes the invoice-coverage signal: XBC
-// works from invoices, so charges that never produce one are the setups it
-// cannot see.
+// agent writes from raw files. Also checks the account against what the
+// XBorderCo docs say a sale needs (assets/integration.json "requirements"),
+// and reports each one as met, not met, or cannot tell.
 // Reads:  raw/products-prices.json, raw/subscriptions.json, raw/charges.json,
-//         raw/invoices.json (optional), raw/tax-settings.json (optional)
+//         raw/invoices.json (optional), raw/tax-settings.json (optional),
+//         raw/checkout-config.json (optional), assets/integration.json
 // Writes: computed/stripe-setup.json
 //   npx tsx compute/stripe-setup.ts
 import {
@@ -64,9 +65,11 @@ const catalogueAvailable = catalogueRaw !== null;
 const subscriptions =
   readRawOptional<{ subscriptions: Subscription[] }>("subscriptions.json")
     ?.subscriptions ?? null;
-const invoices =
-  readRawOptional<{ invoices: InvoiceRecord[] }>("invoices.json")?.invoices ??
-  null;
+const invoicesRaw = readRawOptional<{
+  payment_intents_readable?: boolean;
+  invoices: InvoiceRecord[];
+}>("invoices.json");
+const invoices = invoicesRaw?.invoices ?? null;
 const taxSettings = readRawOptional<{
   head_office_country: string | null;
   default_tax_behavior: string | null;
@@ -78,9 +81,23 @@ const checkout = readRawOptional<{
   sessions_by_mode?: Record<string, number>;
   sessions_by_ui_mode?: Record<string, number>;
   sessions_from_payment_link?: number;
+  sessions_from_one_off_payment_link?: number;
   sessions_with_invoice_creation?: number;
+  latest_session_with_invoice_creation?: string | null;
+  sessions_by_billing_address_collection?: Record<string, number>;
+  latest_session_without_required_address?: string | null;
   payment_links_defined?: number | null;
+  payment_links?: {
+    active: number;
+    without_required_address: number;
+    with_one_off_price: number;
+  } | null;
+  session_payment_intents?: string[];
 }>("checkout-config.json");
+const integration = readAsset<{
+  _meta: { synced: string };
+  requirements: Record<string, { rule: string; source: string; change: string }>;
+}>("integration.json");
 const fx = readAsset<FxRates>("fx-rates.json");
 
 const count = <T>(items: T[], key: (i: T) => string) => {
@@ -92,13 +109,9 @@ const count = <T>(items: T[], key: (i: T) => string) => {
   return out;
 };
 
-// Stripe's digital-goods/services tax codes all sit under the txcd_10 prefix.
-// Anything else is reported as its own code rather than judged.
-const DIGITAL_PREFIX = "txcd_10";
+// The docs require "a Stripe tax code that XBorderCo accepts" and publish no
+// list of accepted codes, so a code is reported as it is, never judged.
 const withTaxCode = products.filter((p) => p.tax_code !== null);
-const digitalTaxCode = withTaxCode.filter((p) =>
-  (p.tax_code ?? "").startsWith(DIGITAL_PREFIX)
-);
 
 const subsByStatus = subscriptions ? count(subscriptions, (s) => s.status) : null;
 
@@ -141,21 +154,35 @@ for (const s of subscriptions ?? []) {
 // Invoice coverage. XBC acts on invoice.created, so a charge that never has an
 // invoice is a transaction it would not see. PaymentIntents-direct and the
 // legacy Charges API produce exactly this shape.
-const chargesWithInvoice = charges.filter((ch) => ch.invoice !== null).length;
+// Newer Stripe API versions dropped charge.invoice. The invoice's own payments
+// list gives the same link through the PaymentIntent, when it was readable.
+const invoicePis = invoicesRaw?.payment_intents_readable
+  ? new Set((invoices ?? []).flatMap((i) => i.payment_intents ?? []))
+  : null;
+const hasInvoice = (ch: ChargeRecord) =>
+  ch.invoice !== null ||
+  (invoicePis !== null && ch.payment_intent != null && invoicePis.has(ch.payment_intent));
+const chargesWithInvoice = charges.filter(hasInvoice).length;
 const paidInvoices = invoices?.filter((i) => i.status === "paid").length ?? 0;
 // If not one charge carries an invoice link but paid invoices exist, the API
 // version simply isn't returning the link — that is not evidence of anything.
 // On the CSV path the importer says outright whether the column was there.
 const invoiceLinkAvailable =
   rawCharges.invoice_link_available ??
-  (chargesWithInvoice > 0 || paidInvoices === 0);
+  (invoicePis !== null || chargesWithInvoice > 0 || paidInvoices === 0);
 
 // Integration patterns detected from the account. Reported as observations, never
 // as a single verdict: an account can legitimately run more than one.
 const detected: string[] = [];
 if (checkout?.readable) {
   const ui = checkout.sessions_by_ui_mode ?? {};
-  if ((checkout.sessions_from_payment_link ?? 0) > 0) detected.push("Payment Links");
+  if ((checkout.sessions_from_payment_link ?? 0) > (checkout.sessions_from_one_off_payment_link ?? 0))
+    detected.push("Payment Links (subscriptions)");
+  if (
+    (checkout.sessions_from_one_off_payment_link ?? 0) > 0 ||
+    (checkout.payment_links?.with_one_off_price ?? 0) > 0
+  )
+    detected.push("Payment Links (one-off — coming soon)");
   if ((ui.hosted ?? 0) > (checkout.sessions_from_payment_link ?? 0))
     detected.push("Hosted Checkout");
   if ((ui.embedded ?? 0) > 0) detected.push("Embedded (Elements)");
@@ -169,15 +196,17 @@ if (checkout?.readable) {
     );
 }
 if ((invoices?.length ?? 0) > 0) {
-  const apiCreated = invoices?.filter(
-    (i) => i.billing_reason === "manual" || i.billing_reason === "subscription_create"
-  ).length;
-  if ((apiCreated ?? 0) > 0) detected.push("Invoice or Subscription API");
+  // billing_reason "manual" is an invoice that code created. A subscription's
+  // first invoice ("subscription_create") also comes from Checkout and Payment
+  // Links, so it names no integration type.
+  const apiCreated = invoices?.filter((i) => i.billing_reason === "manual").length;
+  if ((apiCreated ?? 0) > 0)
+    detected.push("Invoices created by code (Embedded Checkout or the Invoicing API)");
 } else if (fromCsv && invoiceLinkAvailable && chargesWithInvoice > 0) {
   // A payments export carries the invoice id but not why the invoice exists,
   // so the API cannot be named. Say what the data shows and no more.
   detected.push(
-    "Invoiced payments (Invoice or Subscription API — a CSV export cannot tell which)"
+    "Invoiced payments (a CSV export cannot tell which flow created the invoice)"
   );
 }
 
@@ -189,7 +218,7 @@ if (keyMode === "test") {
 }
 if ((checkout?.sessions_with_invoice_creation ?? 0) > 0) {
   warnings.push(
-    `${checkout?.sessions_with_invoice_creation} Checkout session(s) run with invoice_creation enabled. XBorderCo cannot process that configuration — Stripe finalises the invoice before it can be amended.`
+    `${checkout?.sessions_with_invoice_creation} one-off Checkout session(s) ran with invoice_creation on. XBorderCo creates the invoice for a one-off Checkout payment; with invoice_creation on, Stripe creates its own invoice and XBorderCo cannot write its footer on it.`
   );
 }
 if (checkout && !checkout.readable) {
@@ -227,12 +256,215 @@ if (
   const pct =
     Math.round(((charges.length - chargesWithInvoice) / charges.length) * 1000) /
     10;
-  // A missing invoice link is a SIGNAL, not a verdict. One-off Checkout and
-  // Payment Link sales also produce no Stripe invoice and are supported, so
-  // this figure alone never means "unsupported". It means: confirm.
+  // A missing invoice link is a SIGNAL, not a verdict. A one-off Hosted
+  // Checkout sale has no Stripe invoice until XBorderCo creates one, so this
+  // figure alone never means "unsupported". It means: confirm.
   warnings.push(
-    `${pct}% of charges in the window carry no invoice id. This is a signal to confirm the integration type, not evidence of an unsupported setup: one-off Checkout and Payment Link sales also carry no invoice and are supported, while payments created directly through the PaymentIntents or legacy Charges API are not. Until the merchant confirms, the integration is unconfirmed.`
+    `${pct}% of charges in the window carry no invoice id. This alone is a signal to confirm the integration type, not evidence of an unsupported setup: a one-off Hosted Checkout sale has no Stripe invoice until XBorderCo creates one after payment. The requirement check "no bare PaymentIntent" below compares these charges with the Checkout Sessions.`
   );
+}
+
+// Requirement checks. Each rule, its docs source and the change to make come
+// from assets/integration.json; this file only decides met / not met / cannot
+// tell from the account's own data. A rule the data cannot answer is
+// "cannot_tell", never "met".
+type Status = "met" | "not_met" | "cannot_tell";
+const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "unknown");
+const requirements: {
+  id: string;
+  rule: string;
+  status: Status;
+  evidence: string;
+  change: string | null;
+  source: string;
+}[] = [];
+const check = (id: string, status: Status, evidence: string) => {
+  const r = integration.requirements[id];
+  requirements.push({
+    id,
+    rule: r.rule,
+    status,
+    evidence,
+    change: status === "met" ? null : r.change,
+    source: r.source,
+  });
+};
+
+// 1. billing_address_collection "required" on Checkout and Payment Links.
+{
+  const bac = checkout?.sessions_by_billing_address_collection;
+  const links = checkout?.payment_links;
+  if (!checkout?.readable || bac === undefined) {
+    check(
+      "billing_address_required",
+      "cannot_tell",
+      fromCsv
+        ? "A payments export does not carry the Checkout settings."
+        : "The Checkout settings could not be read with this key."
+    );
+  } else {
+    const total = Object.values(bac).reduce((a, b) => a + b, 0);
+    const notRequired = total - (bac.required ?? 0);
+    const linksBad = links?.without_required_address ?? 0;
+    const parts = [
+      `${notRequired} of ${total} Checkout Sessions in the window did not require the billing address${
+        notRequired > 0 ? ` (the latest on ${day(checkout.latest_session_without_required_address)})` : ""
+      }.`,
+      links
+        ? `${linksBad} of ${links.active} active Payment Links do not require it.`
+        : "The Payment Links could not be read.",
+    ];
+    const status: Status =
+      notRequired > 0 || linksBad > 0
+        ? "not_met"
+        : total === 0 && (links?.active ?? 0) === 0
+          ? "cannot_tell"
+          : "met";
+    check("billing_address_required", status, parts.join(" "));
+  }
+}
+
+// 2. The full billing address on invoiced customers (invoices from the API,
+// Embedded Checkout and subscriptions).
+if (invoices !== null && invoices.length === 0) {
+  check("full_address_on_invoices", "cannot_tell", "No invoices in the window.");
+} else if (invoices === null || invoices.every((i) => i.customer_address_complete === undefined)) {
+  check(
+    "full_address_on_invoices",
+    "cannot_tell",
+    fromCsv ? "A payments export does not carry the invoices." : "The invoices were not fetched, or were fetched by an older version of this skill."
+  );
+} else {
+  const incomplete = invoices.filter((i) => i.customer_address_complete === false).length;
+  check(
+    "full_address_on_invoices",
+    incomplete > 0 ? "not_met" : "met",
+    `${incomplete} of ${invoices.length} invoices in the window have no full customer address (line 1, city, postal code and country). The state is not checked.`
+  );
+}
+
+// 3. invoice_creation off on one-off Checkout Sessions.
+{
+  const oneOff = checkout?.sessions_by_mode?.payment ?? 0;
+  const withIc = checkout?.sessions_with_invoice_creation ?? 0;
+  if (!checkout?.readable || fromCsv) {
+    check(
+      "invoice_creation_off",
+      "cannot_tell",
+      fromCsv
+        ? "A payments export does not carry the Checkout settings."
+        : "The Checkout settings could not be read with this key."
+    );
+  } else if (oneOff === 0) {
+    check("invoice_creation_off", "cannot_tell", "No one-off Checkout Session in the window.");
+  } else {
+    check(
+      "invoice_creation_off",
+      withIc > 0 ? "not_met" : "met",
+      `${withIc} of ${oneOff} one-off Checkout Sessions in the window had invoice_creation on${
+        withIc > 0 ? ` (the latest on ${day(checkout.latest_session_with_invoice_creation)})` : ""
+      }.`
+    );
+  }
+}
+
+// 4. A tax code on each product. The docs publish no list of accepted codes,
+// so "every product has a code" is still only "cannot tell".
+if (!catalogueAvailable) {
+  check("accepted_tax_code", "cannot_tell", "The product catalogue was not fetched.");
+} else if (products.length === 0) {
+  check("accepted_tax_code", "cannot_tell", "No active products.");
+} else {
+  const missing = products.length - withTaxCode.length;
+  const codes = Object.keys(count(withTaxCode, (p) => p.tax_code ?? "")).sort();
+  check(
+    "accepted_tax_code",
+    missing > 0 ? "not_met" : "cannot_tell",
+    missing > 0
+      ? `${missing} of ${products.length} active products have no tax code.`
+      : `Every active product has a tax code (${codes.join(", ")}). The docs publish no list of accepted codes, so this check cannot confirm that XBorderCo accepts them.`
+  );
+}
+
+// 5. The default invoice footer. Stripe's API does not return the account's
+// default footer, so the latest invoice's footer is the evidence: the first
+// invoice of a subscription takes the default footer.
+if (invoices !== null && invoices.length === 0) {
+  check("default_invoice_footer", "cannot_tell", "No invoices in the window.");
+} else if (invoices === null || invoices.every((i) => i.footer === undefined)) {
+  check(
+    "default_invoice_footer",
+    "cannot_tell",
+    fromCsv ? "A payments export does not carry the invoices." : "The invoices were not fetched, or were fetched by an older version of this skill. The Stripe API does not return the account's default footer."
+  );
+} else {
+  const sorted = [...invoices].sort((a, b) => b.created.localeCompare(a.created));
+  const latest =
+    sorted.find((i) => i.billing_reason === "subscription_create") ?? sorted[0]!;
+  {
+    const ok = /XBORDERCO/i.test(latest.footer ?? "");
+    check(
+      "default_invoice_footer",
+      ok ? "met" : "not_met",
+      `The latest ${
+        latest.billing_reason === "subscription_create" ? "first subscription invoice" : "invoice"
+      } (${day(latest.created)}) ${ok ? "carries" : "does not carry"} the XBorderCo footer. The Stripe API does not return the default footer itself, so this reads it from that invoice.`
+    );
+  }
+}
+
+// 6. No bare PaymentIntent: every charge came from an invoice or a Checkout
+// Session (a Payment Link sale is a Checkout Session).
+{
+  const sessionPis = new Set(checkout?.session_payment_intents ?? []);
+  const linkKnown = fromCsv
+    ? invoiceLinkAvailable
+    : invoiceLinkAvailable && invoicePis !== null;
+  if (!checkout?.readable || !linkKnown || (!fromCsv && checkout.session_payment_intents === undefined)) {
+    check(
+      "no_bare_payment_intent",
+      "cannot_tell",
+      "The data does not link each charge to an invoice and to a Checkout Session."
+    );
+  } else if (charges.length === 0) {
+    check("no_bare_payment_intent", "cannot_tell", "No charges in the window.");
+  } else {
+    const bare = charges.filter(
+      (ch) =>
+        !hasInvoice(ch) &&
+        !(fromCsv
+          ? ch.from_checkout === true
+          : ch.payment_intent != null && sessionPis.has(ch.payment_intent))
+    ).length;
+    check(
+      "no_bare_payment_intent",
+      bare > 0 ? "not_met" : "met",
+      `${bare} of ${charges.length} charges in the window came from neither an invoice nor a Checkout Session.`
+    );
+  }
+}
+
+// 7. No one-off Payment Link (coming soon).
+{
+  const links = checkout?.payment_links;
+  const oneOffSessions = checkout?.sessions_from_one_off_payment_link;
+  if (fromCsv) {
+    check(
+      "no_one_off_payment_link",
+      "cannot_tell",
+      "A payments export does not say whether a Payment Link sale was one-off or a subscription."
+    );
+  } else if (!checkout?.readable || (links == null && oneOffSessions === undefined)) {
+    check("no_one_off_payment_link", "cannot_tell", "The Payment Links could not be read.");
+  } else {
+    const bad = links?.with_one_off_price ?? 0;
+    const sold = oneOffSessions ?? 0;
+    check(
+      "no_one_off_payment_link",
+      bad > 0 || sold > 0 ? "not_met" : links == null ? "cannot_tell" : "met",
+      `${links ? `${bad} of ${links.active} active Payment Links sell a one-off price` : "The active Payment Links could not be read"}. ${sold} one-off sale(s) in the window came through a Payment Link.`
+    );
+  }
 }
 
 const path = writeComputed("stripe-setup.json", {
@@ -247,7 +479,6 @@ const path = writeComputed("stripe-setup.json", {
     active_products: products.length,
     products_with_tax_code: withTaxCode.length,
     products_without_tax_code: products.length - withTaxCode.length,
-    products_with_digital_tax_code: digitalTaxCode.length,
     tax_codes_in_use: count(withTaxCode, (p) => p.tax_code ?? "none"),
     active_prices: prices.length,
     price_tax_behavior: count(prices, (p) => p.tax_behavior ?? "unspecified"),
@@ -294,12 +525,14 @@ const path = writeComputed("stripe-setup.json", {
             : 0,
       }
     : null,
+  requirements,
   ...(warnings.length > 0 && { warnings }),
   methodology_notes: [
     "Catalogue figures cover ACTIVE products and prices only; archived ones are not fetched.",
-    "Digital tax codes are Stripe codes beginning txcd_10. A product with a different code is reported under its own code, not judged.",
+    "Tax codes are reported as they are. The XBorderCo docs require a Stripe tax code that XBorderCo accepts, and publish no list of accepted codes.",
+    `The requirement checks follow the XBorderCo docs as synced on ${integration._meta.synced}. Each check names its docs page. "Cannot tell" means the data cannot answer the check; it is not a pass.`,
     "Stripe Tax status comes from the account's tax settings; 'null' means the settings were unreadable or Stripe Tax was never configured.",
-    "Invoice coverage counts charges carrying an invoice id. It is a signal about integration shape, not a verdict — one-off Checkout and Payment Link sales carry no invoice and are supported. The integration type is confirmed by the merchant or by detected Checkout sessions and invoices, never inferred from this figure alone.",
+    "Invoice coverage counts charges linked to an invoice. It is a signal about integration shape, not a verdict — a one-off Hosted Checkout sale has no Stripe invoice until XBorderCo creates one. The integration type is confirmed by the merchant or by detected Checkout sessions and invoices, never inferred from this figure alone.",
     "MRR covers active subscriptions only and excludes one-off sales. ARR is MRR multiplied by 12 — an extrapolation of the current book, not a forecast and not a record of last year.",
   ],
 });

@@ -93,6 +93,10 @@ export interface ChargeRecord {
   card_country: string | null;
   customer: string | null;
   invoice: string | null;
+  /** API path only. */
+  payment_intent?: string | null;
+  /** CSV path only: the row carries a Checkout Session or Payment Link ID. */
+  from_checkout?: boolean;
 }
 
 export interface CustomerTaxId {
@@ -123,6 +127,11 @@ export interface InvoiceRecord {
   customer_country: string | null;
   customer_tax_ids: { type: string | null; value: string | null }[];
   supplier_tax_id_count: number;
+  footer?: string | null;
+  /** line1, city, postal_code and country are all on the invoice. */
+  customer_address_complete?: boolean;
+  /** The PaymentIntents that paid this invoice; absent when not readable. */
+  payment_intents?: string[];
 }
 
 export type Tier =
