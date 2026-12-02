@@ -1,0 +1,88 @@
+{
+  "_meta": {
+    "synced": "2026-12-02",
+    "docs_commit": "89850681",
+    "source": "The XBorderCo docs (docs.xborderco.com). Each fact below names the docs page it comes from. The page source is apps/docs-site/src/content/docs/<path>.mdx in the XBorderCo engine repo, at the commit above.",
+    "rule": "Do not fetch docs.xborderco.com at run time: the site needs a sign-in. Quote the facts in this file and name their page. If a question needs a fact that is not here, it goes in the question log.",
+    "note": "XBorderCo product facts for the tax-position report. They live here rather than in the report template, so they are auditable and updatable without editing any instruction text. The integration requirements are in the xbc-integration-check skill."
+  },
+  "what_xbc_does": {
+    "facts": [
+      "XBorderCo connects to your Stripe account. For each sale that it covers, it finds the tax from the customer's location, takes the tax liability as the deemed supplier, issues its own tax invoice, and files and pays the tax to the tax authority.",
+      "The customer pays your price on your Stripe checkout. Your name stays on the Stripe invoice and the bank statement.",
+      "XBorderCo is not a Merchant of Record. It never buys your product, and your payment provider does not change.",
+      "If a condition for cover is false, the sale stays your liability, and you are paid as normal."
+    ],
+    "source": [
+      "https://docs.xborderco.com/",
+      "https://docs.xborderco.com/overview/deemed-supplier/"
+    ]
+  },
+  "tax_inclusive_pricing": {
+    "facts": [
+      "XBorderCo treats every price as tax-inclusive. The customer pays the price that you set in Stripe, and the tax is inside it.",
+      "XBorderCo does not read tax_behavior. A price marked exclusive is treated as inclusive."
+    ],
+    "source": [
+      "https://docs.xborderco.com/overview/tax-pricing/"
+    ]
+  },
+  "customer_location": {
+    "facts": [
+      "XBorderCo reads the billing address, then the shipping address. If the customer gives an EU VAT number, XBorderCo uses the country of that number.",
+      "If you did not turn on the customer's country, the sale stays your liability."
+    ],
+    "source": [
+      "https://docs.xborderco.com/overview/how-it-works/"
+    ]
+  },
+  "business_customers": {
+    "facts": [
+      "XBorderCo checks only EU VAT numbers, through VIES. A UK VAT number, or any other tax ID, leaves the sale your liability.",
+      "If the format or the checksum is wrong, or VIES does not confirm the number, the sale is a B2C sale with VAT.",
+      "If VIES confirms the number and the sale is cross-border, XBorderCo applies the reverse charge: VAT 0%. Its tax invoice carries the reverse-charge notice, Article 196 of Council Directive 2006/112/EC.",
+      "A business with a confirmed VAT number pays the Net Price. On a one-off sale or the first charge of a subscription, XBorderCo issues a Tax-Part Refund: one Stripe credit note, funded from your Stripe balance. On a renewal, it adds the negative Renewal adjustment line to the draft.",
+      "To collect the number: tax_id_collection: { enabled: true } on a Checkout Session, or \"Allow business customers to provide tax IDs\" on a Payment Link."
+    ],
+    "source": [
+      "https://docs.xborderco.com/overview/b2b-reverse-charge/"
+    ]
+  },
+  "stripe_tax_comparison": {
+    "note": "Factual. Render it as-is; do not add a recommendation. The Stripe Tax lines come from Stripe's docs; the XBorderCo lines come from the XBorderCo docs.",
+    "stripe_tax_does": [
+      "Calculates the tax due at checkout.",
+      "Monitors your revenue against registration thresholds and tells you where you have crossed one."
+    ],
+    "stripe_tax_does_not": [
+      "Register you in any jurisdiction.",
+      "File returns or remit the money.",
+      "Take on the liability — you remain the party liable for the tax, and you appear on the invoice as that party."
+    ],
+    "xbc_does": [
+      "Takes the tax liability as the deemed supplier for each sale that it covers, and files and pays the tax.",
+      "Turns off Stripe automatic tax on each invoice that it covers, so Stripe adds no tax on top. On the first invoice of a subscription it cannot, so that invoice shows Stripe's tax figure if Stripe Tax is on."
+    ],
+    "not_mutually_exclusive": true,
+    "source": "https://docs.stripe.com/tax",
+    "xbc_source": [
+      "https://docs.xborderco.com/",
+      "https://docs.xborderco.com/overview/tax-pricing/",
+      "https://docs.xborderco.com/technical/subscriptions/"
+    ]
+  },
+  "sources_for_report": [
+    {
+      "label": "Stripe Tax — supported countries and the registration threshold for each",
+      "url": "https://docs.stripe.com/tax/supported-countries"
+    },
+    {
+      "label": "Stripe Tax — threshold monitoring, including the measurement window used per jurisdiction",
+      "url": "https://docs.stripe.com/tax/monitoring"
+    },
+    {
+      "label": "XBorderCo docs (synced 2026-12-02; the site needs a sign-in — ask XBorderCo for access)",
+      "url": "https://docs.xborderco.com"
+    }
+  ]
+}

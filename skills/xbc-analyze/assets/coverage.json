@@ -8,7 +8,7 @@
       "https://docs.xborderco.com/overview/stripe-app/",
       "https://docs.xborderco.com/overview/b2b-reverse-charge/"
     ],
-    "note": "Same discipline as thresholds.json and supported-providers.json: XBC facts live in data files so they are auditable and updatable without touching any instruction text. Do not fetch docs.xborderco.com at run time: the site needs a sign-in."
+    "note": "Same discipline as thresholds.json and xbc-facts.json: XBC facts live in data files so they are auditable and updatable without touching any instruction text. Do not fetch docs.xborderco.com at run time: the site needs a sign-in."
   },
   "statuses": {
     "covered_today": "The XBorderCo docs list this jurisdiction as covered today. The merchant turns each jurisdiction on in the XBorderCo Stripe App; each one is off until then.",

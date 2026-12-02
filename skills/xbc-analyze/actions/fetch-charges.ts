@@ -28,12 +28,6 @@ export default async function fetchCharges(
       // charge.invoice was removed in newer Stripe API versions — when absent,
       // subscription share is reported as unavailable rather than guessed.
       invoice: extractInvoice(ch),
-      // Matched against Checkout Sessions and invoice payments to find a
-      // charge that came from a bare PaymentIntent. Null on a legacy charge.
-      payment_intent:
-        typeof ch.payment_intent === "string"
-          ? ch.payment_intent
-          : ch.payment_intent?.id ?? null,
     });
   }
   const path = writeRaw("charges.json", {

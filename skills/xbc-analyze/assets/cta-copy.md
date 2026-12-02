@@ -47,38 +47,32 @@ nothing is sent automatically.
 
 ## Fit-verdict phrasing — used verbatim in the fit step; pick the one that applies, fill brackets
 
-**Strong fit** — "[N] of your markets need attention, and your Stripe setup
-([integration type]) is one XBC supports today."
+**Strong fit** — "[N] of your markets need attention, and XBC covers [markets]
+today."
 
 <!-- "Strong fit" is only available when assets/coverage.json is signed and every
-     market that needs attention is in covered_today. Exposure plus a supported
-     integration is not, on its own, a strong fit — XBC also has to cover the
-     markets. See SKILL.md Step 5. -->
+     market that needs attention is in covered_today. See SKILL.md Step 5. -->
 
-**Coverage unconfirmed** — "[N] of your markets need attention, and your Stripe
-setup ([integration type]) is one XBC supports today. Whether XBC covers
-[markets] is not confirmed in this report — that's the first thing to settle on
-a call."
-
-<!-- NEEDS SIGN-OFF (John): added 7 Sep 2026 so the fit step has honest wording
-     for the common case where coverage.json is unsigned. Replaces "Strong fit"
-     in that case; never used alongside it. -->
-
-**Not yet supported** — "[N] of your markets need attention. The setup you're on
-([integration type]) isn't one XBC can process: [reason from
-supported-providers.json]. Worth a conversation before anything else."
-
-<!-- For a payment provider other than Stripe, use "Not yet supported" with the
-     reason "XBorderCo works with Stripe only today". The docs state no roadmap
-     for other providers (other-providers page, synced 2026-12-02). -->
-
-**Unconfirmed** — "[N] of your markets need attention. We couldn't confirm which
-Stripe integration you're on, and that decides whether XBC can process your
-transactions — [what would confirm it]."
+**Coverage unconfirmed** — "[N] of your markets need attention. Whether XBC
+covers [markets] is not confirmed in this report — that's the first thing to
+settle on a call."
 
 **Not yet** — "You're below the registration thresholds everywhere we checked, so
 there's nothing to act on today. As you grow internationally, XBC can help — keep
 the report."
+
+<!-- NEEDS SIGN-OFF (John): 2 Dec 2026, the integration clause ("your Stripe
+     setup ([integration type]) is one XBC supports today") was removed from
+     Strong fit and Coverage unconfirmed, and the "Not yet supported" and
+     "Unconfirmed" phrasings were removed. This skill no longer reads the
+     merchant's payment setup; the xbc-integration-check skill checks their
+     code. -->
+
+## Integration pointer — in the report, after the fit verdict, exactly this text
+
+This report does not check how you take payments. To check your payment code
+against what XBorderCo needs, run the `xbc-integration-check` skill from the
+same repository.
 
 ## Design-partner offer — NOT RENDERED IN THE REPORT
 
@@ -150,7 +144,6 @@ Hi XBC,
 I ran your xbc-analyze skill against my Stripe account. Headlines:
 
 - [N] markets flagged as needing attention ([list]), [M] approaching a threshold
-- Trailing-12m revenue [X], international share [Y]%
 - [One line from the invoicing section, if that section rendered]
 
 I've attached the report. Interested in talking through [specific question].
