@@ -13,7 +13,8 @@ nothing.
 
 - Read only. Do not edit the code, and do not call Stripe. Do not ask for a
   Stripe key: this check needs none.
-- Do not read `.env` files or print secrets. A variable name such as
+- Do not read `.env` files or print secrets. A committed `.env.example` with
+  placeholder values is not a secret; you can read it. A variable name such as
   `STRIPE_SECRET_KEY` in code is enough evidence.
 - Every requirement comes from `requirements.md` in this directory. Do not add
   requirements from memory, and do not fetch docs.xborderco.com: the site needs
@@ -31,7 +32,9 @@ nothing.
    repository, backend and frontend, in each language present. Search for the
    API calls in the "Where to look" table of `requirements.md`, and for raw
    HTTP calls to `api.stripe.com`. Exclude dependencies, build output and
-   tests, and say what you excluded.
+   tests, and say what you excluded. A seed, setup or admin script that
+   creates products, prices or Payment Links in Stripe is part of the code:
+   include it. A script that only builds test fixtures is a test.
 3. **Name the integration type of each sale path**: Checkout Sessions, Invoice
    API, Payment Link, or a path that XBorderCo does not handle. One
    codebase can have several.
@@ -39,11 +42,16 @@ nothing.
    config object or a spread. Follow it until you see the literal value, or
    until it leaves the code (an environment variable, a database row, a
    request body). If it leaves the code, the finding is "cannot tell", and you
-   say where the value comes from.
+   say where the value comes from. If the code can send a value that fails a
+   requirement, under a run-time condition, the finding is "not met": name
+   the condition.
 5. **Apply each requirement that fits the path's type.** Skip the ones that do
    not fit, and do not list them. Write one finding for each requirement on
    each sale path. A bare PaymentIntent path gets one finding, E1, and no
-   other E requirement.
+   other E requirement. A path through another payment provider gets one
+   finding, X3, and no other. One call that serves several modes (one-off
+   and subscription, hosted and embedded) is one path, unless a requirement
+   gives a different result for each mode.
 6. **Ask the merchant one question**, for requirement T2: "Are all the products
    that you sell digital goods or services, and is none of them related to the
    adult industry or to gambling?" Ask it once. Do not ask anything else.
@@ -69,21 +77,21 @@ Result: <N> met, <N> not met, <N> cannot tell. (Count findings: one for each req
 
 ### Not met
 
-**<requirement id> <requirement name>** — `file:line`
+**<requirement id> <requirement name>** (<sale path>) — `file:line`
 What the code does. What to change (one or two lines of code if that is
 clearer). Result if unchanged: <the consequence from requirements.md>.
 Docs: <page URL>
 
 ### Cannot tell
 
-**<requirement id> <requirement name>** — `file:line` or "not in the code"
+**<requirement id> <requirement name>** (<sale path>) — `file:line` or "not in the code"
 What is missing, and the exact place to look (a dashboard setting, a config
 value).
 Docs: <page URL>
 
 ### Met
 
-One line each: **<id> <name>** — `file:line`.
+One line each: **<id> <name>** (<sale path>) — `file:line`.
 
 ### Notes
 
