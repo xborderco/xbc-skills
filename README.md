@@ -12,7 +12,8 @@ is no Claude-specific plugin packaging; the same folder works everywhere.
 
 | Skill | What it does |
 |-------|--------------|
-| [`xbc-analyze`](skills/xbc-analyze/) | Read-only analysis of a merchant's Stripe account → one markdown report: revenue by country, registration thresholds crossed or approaching (tested in each jurisdiction's own currency and measurement window), what their invoices show about business customers and tax numbers, which of their markets XBC covers, and what integrating would involve. Closes with a fit assessment. Opens with an offered security audit. Everything runs locally; the merchant keeps the report. See its [`SKILL.md`](skills/xbc-analyze/SKILL.md) and [`SECURITY.md`](skills/xbc-analyze/SECURITY.md). |
+| [`xbc-analyze`](skills/xbc-analyze/) | Read-only analysis of a merchant's Stripe account → one markdown report: revenue by country, registration thresholds crossed or approaching (tested in each jurisdiction's own currency and measurement window), what their invoices show about business customers and tax numbers, and which of their markets XBC covers. Tax position only: it does not check the payment integration. Opens with an offered security audit. Everything runs locally; the merchant keeps the report. See its [`SKILL.md`](skills/xbc-analyze/SKILL.md) and [`SECURITY.md`](skills/xbc-analyze/SECURITY.md). |
+| [`xbc-integration-check`](skills/xbc-integration-check/) | Reads a merchant's own payment code (Checkout Sessions, invoices, subscriptions, Payment Links, Stripe Elements) and reports each XBorderCo integration requirement as met, not met or cannot tell, with the file and line and the docs page. Code only: no Stripe key, no network, no install step, and it changes nothing. See its [`SKILL.md`](skills/xbc-integration-check/SKILL.md). |
 
 ## Install
 
@@ -52,7 +53,9 @@ npx skills remove xbc-analyze
 
 Once installed, your agent discovers each skill from its description — just
 describe the task ("analyse my Stripe account for cross-border tax exposure")
-and it runs the right one. `xbc-analyze` needs **Node.js 18+** and either a
+and it runs the right one. `xbc-integration-check` needs nothing but read access
+to your code ("check my Stripe checkout code against the XBorderCo requirements").
+`xbc-analyze` needs **Node.js 18+** and either a
 **read-only restricted** Stripe key you create or a Stripe Dashboard CSV export;
 it never touches a secret key and sends nothing to XBorderCo. Two things do leave
 your machine, and neither is the skill's code: `npx` may fetch tooling from the
@@ -72,7 +75,8 @@ provider like the rest of your chat. Read the skill's `SKILL.md` and
 ```text
 xbc-skills/
 ├── skills/
-│   └── xbc-analyze/       # a skill (SKILL.md + its bundled code/assets)
+│   ├── xbc-analyze/             # a skill (SKILL.md + its bundled code/assets)
+│   └── xbc-integration-check/   # a skill (SKILL.md + requirements.md)
 ├── CLAUDE.md
 └── README.md
 ```
@@ -96,5 +100,3 @@ Every folder under `skills/` with a `SKILL.md` is auto-discovered by
 ---
 
 © XBorderCo — internal. Do not redistribute.
-</content>
-</invoke>

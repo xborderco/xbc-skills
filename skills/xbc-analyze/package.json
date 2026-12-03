@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Read-only Stripe account analysis: revenue by country, registration thresholds, invoicing and business customers, integration fit. See SKILL.md and SECURITY.md.",
+  "description": "Read-only Stripe account analysis: revenue by country, registration thresholds, invoicing and business customers, market coverage. See SKILL.md and SECURITY.md.",
   "scripts": {
     "action": "tsx src/run.ts",
     "typecheck": "tsc --noEmit",

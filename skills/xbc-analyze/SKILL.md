@@ -1,6 +1,6 @@
 ---
 name: xbc-analyze
-description: "Analyse a merchant's Stripe data read-only — from a read-only API key or a Dashboard CSV export — and produce a report they keep: revenue by country, registration thresholds needing attention, what their invoices show about business customers and tax numbers, and what integrating XBorderCo would involve. Use when a merchant wants to understand their cross-border tax exposure from their own Stripe data."
+description: "Analyse a merchant's Stripe data read-only — from a read-only API key or a Dashboard CSV export — and produce a report they keep: revenue by country, registration thresholds needing attention, what their invoices show about business customers and tax numbers, and which of their markets XBorderCo covers. Use when a merchant wants to understand their cross-border tax exposure from their own Stripe data. It does not check their payment code or Stripe setup against the XBorderCo integration requirements; the xbc-integration-check skill does that."
 compatibility: Node.js >= 18 and npm. Two data paths — a read-only restricted Stripe key the user creates (never a secret key), reaching api.stripe.com only; or a Stripe Dashboard CSV export, which needs no key and never connects to Stripe.
 ---
 
@@ -35,13 +35,15 @@ from SKILL_DIR.
   next.
 - ❌ NEVER describe what XBorderCo covers, supports, charges, or is liable for
   from memory or from general knowledge. ✅ Those facts come only from
-  `assets/coverage.json`, `assets/supported-providers.json` and
-  `assets/integration.json`. When one of those files says the data is unsigned or
-  undocumented, say so or omit the section — never fill the gap.
-- ❌ NEVER default to "supported". ✅ Some Stripe setups (PaymentIntents used
-  directly, the legacy Charges API) cannot be processed at all. Silence there is
-  the costliest error this skill can make, because the merchant finds out after
-  committing.
+  `assets/coverage.json` and `assets/xbc-facts.json`. Each fact there names its
+  XBorderCo docs page and the sync date; name the page when you quote it. When
+  one of those files says the data is unsigned or not documented, say so or omit
+  the section — never fill the gap.
+- ❌ NEVER fetch docs.xborderco.com. ✅ The site needs a sign-in. The two files
+  above hold the docs facts this skill may use.
+- ❌ NEVER say whether the merchant's Stripe setup or payment code works with
+  XBorderCo. ✅ This skill does not check it. The `xbc-integration-check` skill
+  reads their code and does. Say so, and nothing more.
 - ❌ NEVER editorialize about the report in chat ("the numbers are honest…",
   previewing verdicts before delivery). ✅ Deliver the report and the short
   closing message in Step 7; the report speaks for itself.
@@ -146,33 +148,14 @@ Say this much, and no more. Six lines. They can ask for detail.
 Do not list the report sections here. Do not explain the threshold method. The
 report explains itself, and a long opening loses the reader before step one.
 
-## Step 2 — Your payment setup
+## Step 2 — Your payment setup (not checked here)
 
-**Ask the user nothing here.** The account already knows how it takes payments,
-and the person running this is often a finance lead who cannot answer "Payment
-Links or Elements?" — asking it at step 2 loses them before any value has landed.
+**Ask the user nothing here, and run nothing.** This skill reports the tax
+position. It does not read how the merchant takes payments, and the report makes
+no statement about it.
 
-`actions/fetch-checkout-config.ts` reads their Checkout sessions and Payment
-Links, and `compute/stripe-setup.ts` turns that into
-`detected_integration.patterns`.
-
-Ask only when detection fails, and only then. Detection fails when
-`detected.detectable` is false (no Checkout scope) or `patterns` is empty (no
-sessions in the window). In that case ask once, late, at the fit step:
-
-> One thing I could not read from the account: how you create payments and
-> subscriptions. Payment Links, Hosted Checkout, Elements, the Invoice or
-> Subscription API, or PaymentIntents directly?
-
-Never assume the supported case. An undetected, unasked integration is reported
-as unconfirmed.
-
-**The question is optional, and it never blocks the report.** Ask it once. If
-the user does not know, or does not answer, the fit verdict is "Unconfirmed" and
-every other section is delivered in full. Charges without an invoice id are a
-reason to ask, not a finding: one-off Checkout and Payment Link sales carry no
-invoice either, and both are supported. Never tell a user their setup is
-PaymentIntents, or unsupported, on the strength of missing invoice links.
+If the user asks whether their checkout or their code works with XBorderCo, say
+one line: the `xbc-integration-check` skill reads their code and answers that.
 
 ## Step 3 — Connect your data
 
@@ -186,9 +169,8 @@ PaymentIntents, or unsupported, on the strength of missing invoice links.
 > **B — CSV export.** You export your payments from the Stripe Dashboard and tell
 > me where the file is. No key, no install, nothing connects to Stripe.
 >
-> B is faster to set up. It leaves out four things a CSV cannot carry: your
-> invoicing and VAT-number breakdown, your recurring revenue, your product tax
-> codes, and the registrations you already hold.
+> B is faster to set up. It leaves out two things a CSV cannot carry: your
+> invoicing and VAT-number breakdown, and the registrations you already hold.
 >
 > Which would you prefer?
 
@@ -205,7 +187,7 @@ reasons — the reasons are in this file if they ask.
 > 1. Open https://dashboard.stripe.com/apikeys
 > 2. Click **Create restricted key**.
 > 3. For "How will you be using this key?", choose **Authorising an AI agent**.
-> 4. Set **Read** on: All Core, All Billing, All Checkout, All Payment Link, Tax.
+> 4. Set **Read** on: All Core, All Billing, Tax.
 > 5. Leave everything else on **None**. Set no Write. Set no Connect.
 > 6. Copy the key.
 
@@ -281,21 +263,18 @@ charges window and the invoices window skews the analysis, because every
 threshold window is anchored to the end of the fetched window.
 
 **Fetch.** If `xbc-analysis/raw/` already has data, ask whether to reuse or
-refetch. Run them as one command, not eight — the user is watching.
+refetch. Run them as one command, not five — the user is watching.
 
 ```
 npx tsx src/run.ts actions/fetch-charges.ts && \
 npx tsx src/run.ts actions/fetch-customers.ts && \
 npx tsx src/run.ts actions/fetch-invoices.ts && \
-npx tsx src/run.ts actions/fetch-checkout-config.ts && \
-npx tsx src/run.ts actions/fetch-subscriptions.ts && \
-npx tsx src/run.ts actions/fetch-products-prices.ts && \
 npx tsx src/run.ts actions/fetch-tax-registrations.ts && \
 npx tsx src/run.ts actions/fetch-tax-settings.ts
 ```
 
 **GATE:** every fetch returned a count (zero counts are valid — note them). Say
-one line when it is done. Do not relay eight counts.
+one line when it is done. Do not relay five counts.
 
 ## Step 3B — CSV export
 
@@ -354,13 +333,11 @@ npx tsx src/import-csv.ts --file="/path/to/unified_payments.csv" --home=IE --tra
 
 **GATE:** `status: ok`. Relay the charge count and the window in one line. The
 output also lists `sections_unavailable_on_this_path` — say those once, plainly,
-and do not repeat them at every later step. If it warns that the export has no
-"Invoice ID" column, the integration type will be unconfirmed; say so once and
-carry on — it does not block the report.
+and do not repeat them at every later step.
 
 The importer writes the same `xbc-analysis/raw/` files the API path writes, so
-Step 4 onward is identical. Three computes will report `unavailable` or
-`blocked`; that is expected, not a failure.
+Step 4 onward is identical. `invoice-b2b.ts` will report `unavailable`; that is
+expected, not a failure.
 
 **One thing to carry through to the report.** On this path the analysis cannot
 see registrations the merchant already holds, so every market is shown as
@@ -376,7 +353,6 @@ One command. Order matters — `market-coverage.ts` reads what
 npx tsx compute/country-breakdown.ts && \
 npx tsx compute/threshold-exposure.ts && \
 npx tsx compute/invoice-b2b.ts && \
-npx tsx compute/stripe-setup.ts && \
 npx tsx compute/market-coverage.ts
 ```
 
@@ -385,8 +361,8 @@ render the matching section. Two scripts can legitimately print something else,
 and both are instructions, not failures:
 
 - `market-coverage.ts` printing `status: blocked` means XBC's coverage data is
-  unsigned. **Omit that section entirely** and describe XBC's country coverage
-  nowhere else in the report.
+  unsigned. **Omit the coverage table and its summary** and describe XBC's
+  country coverage nowhere else in the report.
 - `invoice-b2b.ts` writing `has_invoice_data: false` means there are no paid
   invoices. **Omit that section entirely.**
 
@@ -394,28 +370,25 @@ Anything else non-zero is a failure — relay it and stop.
 
 ## Step 5 — Fit assessment
 
-Work out the verdict from three inputs. Keep the working to yourself.
+Work out the verdict from two inputs. Keep the working to yourself.
 
 - **Obligations** — from `computed/threshold-exposure.json`: how many
   jurisdictions are crossed or registration-likely, how many approaching, and how
   many report `insufficient_data`. Rows with status `domestic_out_of_scope` are
   the merchant's own country and never count.
-- **Provider support** — from `computed/stripe-setup.json`
-  `detected_integration.patterns`, mapped against
-  `assets/supported-providers.json` and its `fit_guidance`. Read the warnings
-  first. If `patterns` is empty or `detectable` is false, ask the Step 2 question
-  now — this is the one place it is worth the user's time. If they cannot
-  answer, the verdict is Unconfirmed; do not hold the report for it.
 - **Market coverage** — from `computed/market-coverage.json`. "Strong fit" is a
   claim that XBC can take on the markets that need attention, so it needs
   evidence of coverage: the file must have `status: ok`, and every jurisdiction
-  in `actionable_unregistered` must be `covered_today`. When the file is
-  `blocked`, or any of those markets is roadmap, not planned or not listed,
-  "Strong fit" is not available. Use "Coverage unconfirmed" instead. Tax
-  exposure and payment integration alone never make a strong fit.
+  in `actionable_unregistered` must be in `covered_jurisdictions` (the EU OSS
+  rows are the European Union). When the file is `blocked`, or any of those
+  markets is roadmap, not planned or not listed, "Strong fit" is not available.
+  Use "Coverage unconfirmed" instead.
+
+The verdict says nothing about the merchant's payment integration. This skill
+does not check it.
 
 Pick the **verbatim fit phrasing** from `assets/cta-copy.md` (Strong / Coverage
-unconfirmed / Not yet supported / Roadmap / Unconfirmed / Not yet) and fill its
+unconfirmed / Not yet) and fill its
 brackets. The verdict goes in the **report**, not in chat.
 
 In chat, say two lines and move on:
@@ -431,8 +404,8 @@ carries it already.
 
 Fill `assets/report.md` from the computed JSON. Numbers verbatim; keep every
 methodology and caveat section; render every `warnings` array from every computed
-file; render the TEST MODE banner when applicable. Both conditional sections
-follow the Step 4 gates.
+file; render the TEST MODE banner when applicable. Both conditional sections follow the Step 4
+gates.
 
 Write the report to `xbc-analysis/reports/<merchant>-report.md`.
 
@@ -441,19 +414,17 @@ Write the report to `xbc-analysis/reports/<merchant>-report.md`.
 The closing message has these parts, in this order, and nothing else:
 
 1. **The report path.** One line.
-2. **The size of the business.** `mrr_usd` and `arr_estimate_usd` from
-   `computed/stripe-setup.json`. Call ARR an estimate. Omit this line if
-   `recurring_revenue` is null or MRR is zero.
-3. **The exposure.** How many jurisdictions need attention, and which ones. One
+2. **The exposure.** How many jurisdictions need attention, and which ones. One
    line. Never count the merchant's own country: that row is out of scope. "Needs attention" is Stripe Tax's own term for a location where sales
    have passed the registration threshold. Use it: it states the finding without
-   assuming the merchant is the one who registers. If they use XBorderCo, they
-   never register — XBorderCo holds the registrations.
-4. **Two or three headlines** from the report. One line each.
-5. **The question line**, only if `xbc-analysis/questions.md` exists: *"I noted
+   assuming the merchant is the one who registers. On the sales that XBorderCo
+   covers, it takes the tax liability and files and pays the tax
+   (`assets/xbc-facts.json`).
+3. **Two or three headlines** from the report. One line each.
+4. **The question line**, only if `xbc-analysis/questions.md` exists: *"I noted
    [N] questions I couldn't answer: `xbc-analysis/questions.md`."* Then make the
    offer in Step 8.
-6. **The cleanup line**, always — it is a security action, not a pleasantry:
+5. **The cleanup line**, always — it is a security action, not a pleasantry:
    *"When you're done: delete `.env`, and delete the restricted key at
    https://dashboard.stripe.com/apikeys."* On the CSV path there is no key to
    delete — say only that `xbc-analysis/` holds their data.
@@ -462,10 +433,9 @@ A worked shape:
 
 > Your report: `xbc-analysis/reports/<merchant>-report.md`
 >
-> - MRR $12,400. Estimated ARR $148,800.
 > - 2 jurisdictions need attention: the UK and EU OSS.
 > - 716 of your 767 paid invoices carry no customer tax number.
-> - Your Payment Links setup is one XBC supports today.
+> - XBorderCo covers both of those markets today.
 >
 > I noted 2 questions I couldn't answer: `xbc-analysis/questions.md`.
 >
@@ -474,7 +444,7 @@ A worked shape:
 
 Do **not** put these in chat: the not-tax-advice text, the CTA footer, the
 market-coverage block status, the test-mode caveat, the `insufficient_data` count.
-The report carries every one of them. Repeating them buries the four lines the
+The report carries every one of them. Repeating them buries the three lines the
 user needs.
 
 Offer the email draft only if they ask a follow-up question, and offer it in one
@@ -489,8 +459,8 @@ correct behaviour, not a failure.
 ### The test — apply it to every question
 
 1. Is the answer a number already in `xbc-analysis/computed/`? → **Answer it.**
-2. Is the answer written down in a bundled file — `assets/integration.json`,
-   `assets/supported-providers.json`, `assets/coverage.json`,
+2. Is the answer written down in a bundled file — `assets/xbc-facts.json`,
+   `assets/coverage.json`,
    `assets/thresholds.json`, `SECURITY.md`, this file? → **Answer it, and say
    which file it came from.**
 3. Anything else → **Do not answer. Log it.**
@@ -503,7 +473,9 @@ filing deadlines, penalties, interest, VAT treatment of a specific product,
 place-of-supply rules, entity structuring, treaties, whether they must register,
 whether they should register, what happens if they do not. Also never: XBC
 pricing, contract terms, onboarding dates, or any liability position beyond the
-words already in `assets/integration.json`.
+words already in `assets/xbc-facts.json`. Also never: whether their checkout,
+their code or their Stripe setup works with XBorderCo — point them to the
+`xbc-integration-check` skill.
 
 Worked examples:
 
@@ -512,8 +484,10 @@ Worked examples:
 - *"How is the EU figure calculated?"* → branch 1/2. Answer: the method is in the
   computed file's own methodology notes.
 - *"Should we register in the UK now or wait?"* → branch 3. That is advice.
-- *"Does XBC support Adyen?"* → branch 2. `supported-providers.json` says
-  roadmap. Answer from it.
+- *"Does XBC cover Australia?"* → branch 2. `coverage.json` lists the European
+  Union, the United Kingdom and South Korea. Answer from it, and name no roadmap.
+- *"Will my Payment Links work with XBC?"* → not this skill. Point them to
+  `xbc-integration-check`. Do not log it.
 - *"What does XBC charge?"* → branch 3. No bundled file states a price.
 
 ### What to say

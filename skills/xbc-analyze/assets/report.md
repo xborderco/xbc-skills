@@ -2,10 +2,11 @@
      Numbers come from that JSON verbatim — never recalculate, never estimate,
      never carry a figure across from assets/example-report.md.
 
-     Two sections are CONDITIONAL and are dropped entirely, heading and all,
-     when their data isn't there: "Your invoices and business customers" and
-     "Which of your markets are covered". An empty section is worse than no
-     section — it implies a measurement that wasn't made.
+     Two parts are CONDITIONAL and are dropped entirely when their data isn't
+     there: the section "Your invoices and business customers" (heading and
+     all), and the coverage table with its summary inside "XBorderCo and your
+     markets". An empty section is worse than no section — it implies a
+     measurement that wasn't made.
 
      Working rule for anything you write into the gaps: state what the data
      shows. Do not tell the reader what it means for them, what they should do
@@ -141,9 +142,9 @@ registration does NOT need attention — label it "Registered". Stripe treats an
 active registration as "Collecting tax", not as an open item, and saying a
 merchant must act where they have already acted destroys trust in the rest.
 
-Never write "you need to register" or "registration required". XBorderCo holds
-the registrations for merchants who use it, so the report must not assume the
-merchant is the party who registers. State the threshold fact; leave the actor
+Never write "you need to register" or "registration required". XBorderCo takes the
+tax liability, and files and pays the tax, on the sales it covers, so the report
+must not assume the merchant is the party who registers. State the threshold fact; leave the actor
 open.
 Put the Stripe Tax registration status in its own column only if at least one row
 differs; otherwise say it once in the paragraph below.}}
@@ -206,49 +207,22 @@ the same as invalid; it cannot tell you why a supplier tax number is absent. Add
 the tax-ID caveat ONLY when customer_tax_ids_readable is false. When it is true,
 say nothing — "customer tax IDs were readable on this key" reports a non-event.}}
 
-## Your Stripe setup
+## XBorderCo and your markets
 
-{{SETUP_PARAGRAPH — from computed/stripe-setup.json: catalogue size and tax codes,
-price tax behaviour, subscription counts, Stripe Tax status, and invoice coverage.
-Every figure from the JSON.}}
+{{FIT_VERDICT — the Step 5 verdict, verbatim from assets/cta-copy.md. "Strong fit"
+needs market-coverage.json at status ok AND every market needing attention in
+covered_jurisdictions; otherwise use "Coverage unconfirmed". The verdict says
+nothing about the merchant's payment integration.}}
 
-{{RECURRING_REVENUE — from stripe-setup.json recurring_revenue, when it is not null
-and MRR is above zero: the MRR and the ARR estimate, with the `basis` line so the
-reader can see what the figures do and do not include. This is the same number the
-closing chat message quotes — it has to be checkable here.}}
+{{WHAT_XBC_DOES_PARAGRAPH — THREE SENTENCES MAXIMUM, from assets/xbc-facts.json
+what_xbc_does: XBorderCo takes the tax liability as the deemed supplier on the
+sales it covers, issues its own tax invoice, and files and pays the tax. The
+merchant keeps their Stripe account and is paid as normal. Name the source page.}}
 
-{{SUPPORT_VERDICT — the Step 5 verdict, verbatim from assets/cta-copy.md. Map the
-integration type against assets/supported-providers.json and follow its
-fit_guidance. Never default to supported. "Strong fit" needs market-coverage.json
-at status ok AND every market needing attention in covered_today; otherwise use
-"Coverage unconfirmed". If stripe-setup.json warns about charges without invoices,
-say so here as what it is: a reason to confirm the integration type, not a finding
-that the setup is unsupported. If the invoice link was unavailable in the data,
-say the integration is unconfirmed for that reason and stop there.}}
-
-What integrating would involve:
-
-| Step | Who | Effort |
-|---|---|---|
-{{INTEGRATION_STEPS — from assets/integration.json "install". Use the `step` field
-only. Do NOT paste the `detail` field into the cell: an earlier run produced
-40-word table cells. Keep every cell under 10 words. Label the effort column as
-XBorderCo's estimate.}}
-
-{{NO_REGISTRATIONS_PARAGRAPH — FOUR SENTENCES MAXIMUM, from
-integration.json what_the_merchant_never_does. XBorderCo holds the registrations,
-files and remits, and is the party liable for the tax on sales where it is the
-deemed supplier. The merchant keeps their Stripe account, their customers and
-their payouts. Say "on XBorderCo's model" once. Do NOT reproduce the
-needs_signoff note — no "defensible position", no "contractual and evidential work
-outstanding". That is an internal caveat for XBC, not text for a merchant.
-Configuration detail goes in the appendix, not here.}}
-
-## Which of your markets are covered
-
-<!-- CONDITIONAL: render only when computed/market-coverage.json has status "ok".
-     When it has status "blocked", delete this whole section and do NOT describe
-     XBorderCo's country coverage from any other source. -->
+<!-- CONDITIONAL: render the table and the summary only when
+     computed/market-coverage.json has status "ok". When it has status
+     "blocked", delete both and do NOT describe XBorderCo's country coverage
+     from any other source. -->
 
 | Your market | % of revenue | Status |
 |---|---|---|
@@ -256,12 +230,17 @@ Configuration detail goes in the appendix, not here.}}
 covered, never as covered.}}
 
 {{COVERAGE_SUMMARY — from revenue_share_pct, plus whether the jurisdictions that
-appear crossed sit inside the covered set. Render every warning.}}
+appear crossed sit inside covered_jurisdictions. Then one line from the
+methodology notes: each jurisdiction is off until the merchant turns it on, and
+business sales are covered only with a VIES-confirmed EU VAT number. Name the
+source page (coverage_source) and coverage_as_of. Render every warning.}}
+
+{{INTEGRATION_POINTER — verbatim from assets/cta-copy.md, always.}}
 
 ## Questions this usually raises
 
 **"Should we just turn on Stripe Tax?"** {{STRIPE_TAX_ANSWER — from
-assets/integration.json stripe_tax_comparison: what Stripe Tax does, what it does
+assets/xbc-facts.json stripe_tax_comparison: what Stripe Tax does, what it does
 not do, what XBC does, and that they are not mutually exclusive. Factual only — no
 recommendation, and nothing disparaging.}}
 
@@ -284,7 +263,8 @@ Aim for the example's eight bullets. Ten is the ceiling.}}
 {{SOURCES — the tax authority's own page for every jurisdiction you RENDERED in
 the threshold table, and no others. These primary sources stay; do not collapse
 them to Stripe's documentation. Then the sources_for_report list from
-assets/integration.json as a cross-check, and the FX source with its date. One
+assets/xbc-facts.json as a cross-check (it names the XBorderCo docs and their
+sync date), and the FX source with its date. One
 flat list of links, no sub-headings. Because the table now excludes zero-revenue
 rows, this list should be short — an earlier run listed 20 tax authorities for a
 table that only said something about three of them.
@@ -294,20 +274,6 @@ came from, so the reader can reproduce the run:
   "Source data — a payments export from your Stripe Dashboard, covering
   {{WINDOW_FROM}} to {{WINDOW_TO}}. How to produce it:
   https://support.stripe.com/questions/exporting-payment-data"}}
-
-## Appendix — configuration detail
-
-{{CONFIGURATION_TABLE — from assets/integration.json configuration_patterns, the
-merchant's own pattern first. Two columns: the pattern, and what the configuration
-is. This is reference, not a task list — XBorderCo applies it during onboarding,
-so do not write it as something the merchant or their developer must do. Keep each
-cell under 25 words — an earlier run wrote a 60-word cell. Where a pattern carries
-a "supersedes" note, follow the superseding source SILENTLY: use the correct
-configuration and say nothing about the older document. A merchant does not need
-to know which XBC doc was out of date. Where first_cycle says UNDOCUMENTED, say
-that rather than filling the gap.}}
-
-{{ENGINE_FLOW — from integration.json engine_flow, verbatim.}}
 
 ---
 *Threshold data as of {{THRESHOLDS_AS_OF}} · FX as of {{FX_AS_OF}} · Not tax advice —

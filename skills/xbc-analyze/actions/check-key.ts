@@ -38,9 +38,6 @@ export default async function checkKey(stripe: Stripe) {
     customer_tax_ids: () =>
       stripe.customers.list({ limit: 1, expand: ["data.tax_ids"] }),
     invoices: () => stripe.invoices.list({ limit: 1 }),
-    subscriptions: () => stripe.subscriptions.list({ limit: 1 }),
-    products: () => stripe.products.list({ limit: 1 }),
-    prices: () => stripe.prices.list({ limit: 1 }),
     tax_registrations: () => stripe.tax.registrations.list({ limit: 1 }),
     tax_settings: () => stripe.tax.settings.retrieve(),
   };
@@ -66,9 +63,6 @@ export default async function checkKey(stripe: Stripe) {
     customer_tax_ids:
       "The invoicing section cannot show which customer tax numbers Stripe verified. It reports that as unavailable, not as zero.",
     invoices: "The invoicing and business-customer section is omitted entirely.",
-    subscriptions: "Subscription counts in the Stripe-setup section are omitted.",
-    products: "The catalogue and tax-code figures are omitted.",
-    prices: "Tax-inclusive vs exclusive pricing is not reported.",
     tax_registrations:
       "Registrations you already hold in Stripe Tax are invisible, so a jurisdiction you ARE registered for may be reported as actionable.",
     tax_settings:

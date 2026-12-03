@@ -1,4 +1,5 @@
-// The merchant's revenue by market, mapped against what XBorderCo covers.
+// The merchant's revenue by market, mapped against what XBorderCo covers, as
+// the XBorderCo docs state it (assets/coverage.json names the page).
 // Refuses to produce a section while assets/coverage.json is unsigned — an
 // unverified "covered today" is the one claim in the report a prospect can
 // disprove from experience, so the section is omitted rather than guessed.
@@ -23,7 +24,9 @@ interface CoverageEntry {
   note?: string;
 }
 interface Coverage {
-  _meta: { as_of: string | null; status: string };
+  _meta: { as_of: string | null; status: string; source?: string | null };
+  jurisdictions?: string[];
+  scope?: string[];
   covered_today: CoverageEntry[];
   roadmap: CoverageEntry[];
   not_planned: CoverageEntry[];
@@ -96,8 +99,8 @@ const markets = breakdown.countries
       };
     }
     const hit = byCode.get(c.country);
-    // EU coverage is recorded per member state, never as a bloc: a merchant
-    // selling into an unenabled member state must not read "EU" as covered.
+    // Coverage is listed per country so the table can show each market. The
+    // EU is one switch for all 27 member states in the Stripe App.
     const inEu = EU_MEMBERS.has(c.country);
     return {
       country: c.country,
@@ -138,6 +141,9 @@ if (unresolved && unresolved.revenue_usd > 0) {
 const path = writeComputed("market-coverage.json", {
   status: "ok",
   coverage_as_of: coverage._meta.as_of,
+  coverage_source: coverage._meta.source ?? null,
+  covered_jurisdictions: coverage.jurisdictions ?? [],
+  scope: coverage.scope ?? [],
   merchant_home_country: home,
   revenue_share_pct: {
     covered_today: shareOf("covered_today"),
@@ -150,9 +156,9 @@ const path = writeComputed("market-coverage.json", {
   ...(warnings.length > 0 && { warnings }),
   methodology_notes: [
     "Shares are of country-attributed revenue in the analysis window. Revenue that could not be attributed to a country is excluded from every share.",
-    "Coverage is recorded per country, never per bloc — an EU member state XBorderCo has not enabled is reported as not covered even though other EU states are.",
+    "'Covered today' means the XBorderCo docs list the jurisdiction. The merchant turns each jurisdiction on in the XBorderCo Stripe App; each one is off until then.",
+    "XBorderCo covers sales to consumers in each covered jurisdiction, and sales to businesses only with an EU VAT number that VIES confirms.",
     "A market absent from the coverage data is reported as 'not_listed' and must be read as not covered.",
-    "Roadmap dates are plans, not commitments.",
   ],
 });
 console.log(JSON.stringify({ status: "ok", written_to: path }, null, 2));

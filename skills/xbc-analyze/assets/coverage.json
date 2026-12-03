@@ -1,26 +1,179 @@
 {
   "_meta": {
-    "as_of": null,
-    "status": "UNSIGNED — NOT FOR PROSPECT USE. There is no committed source of truth for XBorderCo's enabled countries: the live list is runtime database state (supported_countries), and neither xbc-docs nor the MVP repo carries a checked-in copy. Until an owner fills the lists below and sets status to 'signed', compute/market-coverage.ts refuses to produce a coverage section and the report omits it. Do NOT populate this from memory — a wrong 'covered today' is the one claim in the report a prospect can disprove in month one.",
-    "owner": "John / Máire",
-    "source": null,
-    "note": "Same discipline as thresholds.json and supported-providers.json: XBC facts live in data files so they are auditable and updatable without touching any instruction text."
+    "as_of": "2026-12-02",
+    "status": "signed — synced from the XBorderCo docs on 2026-12-02 (docs commit 89850681).",
+    "source": "https://docs.xborderco.com/",
+    "also": [
+      "https://docs.xborderco.com/overview/installation/",
+      "https://docs.xborderco.com/overview/stripe-app/",
+      "https://docs.xborderco.com/overview/b2b-reverse-charge/"
+    ],
+    "note": "Same discipline as thresholds.json and xbc-facts.json: XBC facts live in data files so they are auditable and updatable without touching any instruction text. Do not fetch docs.xborderco.com at run time: the site needs a sign-in."
   },
   "statuses": {
-    "covered_today": "XBorderCo is registered and filing in this jurisdiction now, and can be activated for a merchant on onboarding.",
-    "roadmap": "Not available yet. 'expected' states when, and is a plan rather than a commitment.",
-    "not_planned": "No current plan to support this jurisdiction.",
-    "out_of_scope": "Outside what XBorderCo does at all — most commonly the merchant's own domestic obligations in their country of establishment."
+    "covered_today": "The XBorderCo docs list this jurisdiction as covered today. The merchant turns each jurisdiction on in the XBorderCo Stripe App; each one is off until then.",
+    "roadmap": "Not available yet, with a date in the docs.",
+    "not_planned": "The docs say there is no plan to cover this jurisdiction.",
+    "out_of_scope": "The merchant's own country of establishment — domestic obligations are never assessed by this analysis."
   },
-  "covered_today": [],
-  "roadmap": [
+  "jurisdictions": [
+    "European Union (27 countries, one switch)",
+    "United Kingdom",
+    "South Korea"
+  ],
+  "scope": [
+    "Jurisdictions: the 27 EU countries, the United Kingdom and South Korea. You turn on each one. The EU is one switch for all 27 countries.",
+    "Sales to consumers, in each jurisdiction that you turn on.",
+    "Sales to businesses with an EU VAT number that VIES confirms. A UK VAT number, or any other tax ID, leaves the sale your liability."
+  ],
+  "covered_today": [
     {
-      "code": "US",
-      "name": "United States",
-      "expected": "2027",
-      "note": "Confirmed unavailable through 2026 (John, 26 Aug 2026). Sub-jurisdiction scope (which states, at what point) not yet defined — fill before this row is quoted."
+      "code": "AT",
+      "name": "Austria",
+      "note": "European Union"
+    },
+    {
+      "code": "BE",
+      "name": "Belgium",
+      "note": "European Union"
+    },
+    {
+      "code": "BG",
+      "name": "Bulgaria",
+      "note": "European Union"
+    },
+    {
+      "code": "HR",
+      "name": "Croatia",
+      "note": "European Union"
+    },
+    {
+      "code": "CY",
+      "name": "Cyprus",
+      "note": "European Union"
+    },
+    {
+      "code": "CZ",
+      "name": "Czechia",
+      "note": "European Union"
+    },
+    {
+      "code": "DK",
+      "name": "Denmark",
+      "note": "European Union"
+    },
+    {
+      "code": "EE",
+      "name": "Estonia",
+      "note": "European Union"
+    },
+    {
+      "code": "FI",
+      "name": "Finland",
+      "note": "European Union"
+    },
+    {
+      "code": "FR",
+      "name": "France",
+      "note": "European Union"
+    },
+    {
+      "code": "DE",
+      "name": "Germany",
+      "note": "European Union"
+    },
+    {
+      "code": "GR",
+      "name": "Greece",
+      "note": "European Union"
+    },
+    {
+      "code": "HU",
+      "name": "Hungary",
+      "note": "European Union"
+    },
+    {
+      "code": "IE",
+      "name": "Ireland",
+      "note": "European Union"
+    },
+    {
+      "code": "IT",
+      "name": "Italy",
+      "note": "European Union"
+    },
+    {
+      "code": "LV",
+      "name": "Latvia",
+      "note": "European Union"
+    },
+    {
+      "code": "LT",
+      "name": "Lithuania",
+      "note": "European Union"
+    },
+    {
+      "code": "LU",
+      "name": "Luxembourg",
+      "note": "European Union"
+    },
+    {
+      "code": "MT",
+      "name": "Malta",
+      "note": "European Union"
+    },
+    {
+      "code": "NL",
+      "name": "Netherlands",
+      "note": "European Union"
+    },
+    {
+      "code": "PL",
+      "name": "Poland",
+      "note": "European Union"
+    },
+    {
+      "code": "PT",
+      "name": "Portugal",
+      "note": "European Union"
+    },
+    {
+      "code": "RO",
+      "name": "Romania",
+      "note": "European Union"
+    },
+    {
+      "code": "SK",
+      "name": "Slovakia",
+      "note": "European Union"
+    },
+    {
+      "code": "SI",
+      "name": "Slovenia",
+      "note": "European Union"
+    },
+    {
+      "code": "ES",
+      "name": "Spain",
+      "note": "European Union"
+    },
+    {
+      "code": "SE",
+      "name": "Sweden",
+      "note": "European Union"
+    },
+    {
+      "code": "GB",
+      "name": "United Kingdom",
+      "note": "Sales to consumers. A UK VAT number leaves the sale your liability."
+    },
+    {
+      "code": "KR",
+      "name": "South Korea",
+      "note": "Sales to consumers."
     }
   ],
+  "roadmap": [],
   "not_planned": [],
   "out_of_scope_rule": "The merchant's head-office country, taken from their Stripe tax settings, is always reported as out of scope: domestic VAT/GST in the country you are established in is your own obligation and is never assessed by this analysis."
 }

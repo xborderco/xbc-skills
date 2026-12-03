@@ -17,9 +17,9 @@ import { fileURLToPath } from "node:url";
 // otherwise starts at the earliest payment in the export, so a new business's
 // COMPLETE history looks like a partial export and every annual threshold
 // reports "not enough data". With the start date known, the months before it
-// are known-empty and count as covered. A CSV cannot carry customer tax IDs, tax registrations,
-// subscriptions or the product catalogue, so several report sections are
-// unavailable on this path — that is recorded in the output, not hidden.
+// are known-empty and count as covered. A CSV cannot carry customer tax IDs
+// or tax registrations, so some report content is unavailable on this path —
+// that is recorded in the output, not hidden.
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const RAW_DIR = join(SKILL_ROOT, "xbc-analysis", "raw");
@@ -122,10 +122,8 @@ if (missing.length > 0) {
 const get = (row: string[], col: string): string =>
   (index.has(col) ? row[index.get(col) as number] ?? "" : "").trim();
 
-// The invoice link is optional for the threshold analysis but decides what the
-// integration signal can say. When the column is absent, every charge would
-// read as "no invoice" — which downstream must treat as UNKNOWN, not as
-// evidence of a PaymentIntents setup.
+// The invoice link is optional. When the column is absent, every charge would
+// read as "no invoice" — which downstream must treat as UNKNOWN.
 const invoiceColumnPresent = index.has("Invoice ID");
 
 // --- rows -> ChargeRecord ------------------------------------------------
@@ -148,9 +146,6 @@ const charges = [];
 let skipped = 0;
 let earliest: number | null = null;
 let latest: number | null = null;
-let checkoutSessions = 0;
-let fromPaymentLink = 0;
-const paymentLinkIds = new Set<string>();
 
 for (const row of parsed.slice(1)) {
   if (row.length < header.length / 2) continue; // blank/ragged trailing line
@@ -184,13 +179,6 @@ for (const row of parsed.slice(1)) {
     customer: get(row, "Customer ID") || null,
     invoice: get(row, "Invoice ID") || null,
   });
-
-  if (get(row, "Checkout Session ID")) checkoutSessions += 1;
-  const link = get(row, "Payment Link ID");
-  if (link) {
-    fromPaymentLink += 1;
-    paymentLinkIds.add(link);
-  }
 }
 
 if (charges.length === 0) {
@@ -251,34 +239,14 @@ write("tax-settings.json", {
   default_tax_behavior: null,
   status: null,
 });
-write("checkout-config.json", {
-  window,
-  readable: true,
-  checkout_sessions: checkoutSessions,
-  sessions_by_mode: {},
-  // A CSV export has no ui_mode column, so hosted and embedded cannot be told
-  // apart. Reported as unknown rather than guessed.
-  sessions_by_ui_mode: { unknown: Math.max(0, checkoutSessions - fromPaymentLink) },
-  sessions_from_payment_link: fromPaymentLink,
-  sessions_with_invoice_creation: 0,
-  payment_links_defined: paymentLinkIds.size || null,
-});
-
 const unavailable = [
   "Your invoices and business customers — needs customer tax IDs, which a payments export does not carry.",
-  "Recurring revenue (MRR/ARR) — needs the subscription list.",
-  "Product catalogue and tax codes — needs the product list.",
   "Existing tax registrations — a jurisdiction you are already registered for will still be flagged.",
 ];
 const warnings: string[] = [];
 if (!home) {
   warnings.push(
     "No --home country given. The EU test needs the country your business is established in, and without it domestic sales cannot be excluded. Re-run with --home=XX."
-  );
-}
-if (!invoiceColumnPresent) {
-  warnings.push(
-    'The export has no "Invoice ID" column, so whether each payment came from an invoice is unknown. The integration type will be reported as unconfirmed, not as unsupported. Re-export with Columns set to "All columns" to include it.'
   );
 }
 if (tradingSince !== null) {
